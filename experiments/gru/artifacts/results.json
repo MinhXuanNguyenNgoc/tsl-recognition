@@ -1,0 +1,38 @@
+{
+  "model": "BiGRU",
+  "architecture": "2-layer Bidirectional GRU, hidden=128, dropout=0.3",
+  "params": 683012,
+  "train_samples": 52,
+  "val_samples": 18,
+  "test_samples": 18,
+  "best_val_acc": 0.9444,
+  "test_acc": 0.6667,
+  "per_class": {
+    "CANT_EXIT_THE_STATION": {
+      "precision": 0.667,
+      "recall": 1.0,
+      "f1": 0.8,
+      "support": 2
+    },
+    "HOW_TO_GO_TAIPEI_101_STATION": {
+      "precision": 0.857,
+      "recall": 0.667,
+      "f1": 0.75,
+      "support": 9
+    },
+    "MY_PHONE_LOST": {
+      "precision": 0.75,
+      "recall": 0.6,
+      "f1": 0.667,
+      "support": 5
+    },
+    "WHERE_IS_THE_RESTROOM": {
+      "precision": 0.25,
+      "recall": 0.5,
+      "f1": 0.333,
+      "support": 2
+    }
+  },
+  "epochs_ran": 51,
+  "timestamp": "2026-07-01 09:59"
+}

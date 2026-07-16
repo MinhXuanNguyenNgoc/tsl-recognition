@@ -1,0 +1,24 @@
+{
+  "artifact_files": {
+    "labels": "labels.txt",
+    "model_json": "recognition_model.json"
+  },
+  "backend_mode": "model",
+  "backend_runtime": "json-rnn",
+  "expected_backend_contract": "[1, frames, feature_dimension] -> logits",
+  "model_format": "temporal-rnn-classifier",
+  "onnx_export": {
+    "available": false,
+    "path": null,
+    "reason": "onnx package is not installed"
+  },
+  "preferred_backend_runtime": "json-rnn",
+  "preprocessing": {
+    "feature_contract_version": "holistic-live.v1",
+    "feature_dimension": 372,
+    "normalization": "signer-torso-relative",
+    "sequence_resampling": "linear",
+    "source": "training/export"
+  },
+  "temporal_summary_mode": "last_mean_max"
+}

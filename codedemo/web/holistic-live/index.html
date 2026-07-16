@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Holistic Live</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="hero">
+        <p class="eyebrow">MediaPipe Holistic</p>
+        <h1>Live Webcam Inference</h1>
+        <p class="intro">
+          Browser-side face, pose, and hand landmarks using the Holistic
+          Landmarker task runtime.
+        </p>
+      </section>
+
+      <section class="control-bar">
+        <button id="startButton" class="primary">Start Camera</button>
+        <button id="stopButton" class="secondary" disabled>Stop Camera</button>
+        <button id="exportWindowButton" class="secondary" type="button">
+          Export Window
+        </button>
+        <button id="exportSessionButton" class="secondary" type="button">
+          Export Session
+        </button>
+        <button id="clearTranscriptButton" class="secondary" type="button">
+          Clear Session
+        </button>
+        <label class="toggle">
+          <input id="mirrorToggle" type="checkbox" checked />
+          <span>Mirror preview</span>
+        </label>
+        <label class="toggle">
+          <input id="blendshapeToggle" type="checkbox" />
+          <span>Blendshapes</span>
+        </label>
+      </section>
+
+      <section class="status-grid">
+        <article class="status-card">
+          <h2>Status</h2>
+          <dl>
+            <div>
+              <dt>Runtime</dt>
+              <dd id="runtimeStatus">Booting</dd>
+            </div>
+            <div>
+              <dt>Camera</dt>
+              <dd id="cameraStatus">Idle</dd>
+            </div>
+            <div>
+              <dt>Model</dt>
+              <dd id="modelStatus">Not loaded</dd>
+            </div>
+          </dl>
+        </article>
+        <article class="status-card">
+          <h2>Metrics</h2>
+          <dl>
+            <div>
+              <dt>FPS</dt>
+              <dd id="fpsValue">0.0</dd>
+            </div>
+            <div>
+              <dt>Inference</dt>
+              <dd id="latencyValue">0.0 ms</dd>
+            </div>
+            <div>
+              <dt>Frame</dt>
+              <dd id="frameSizeValue">0 x 0</dd>
+            </div>
+            <div>
+              <dt>Quality</dt>
+              <dd id="qualityValue">0%</dd>
+            </div>
+            <div>
+              <dt>Buffer</dt>
+              <dd id="bufferDepthValue">0 / 0</dd>
+            </div>
+            <div>
+              <dt>Feature</dt>
+              <dd id="featureDimensionValue">0</dd>
+            </div>
+          </dl>
+        </article>
+        <article class="status-card">
+          <h2>Detections</h2>
+          <dl>
+            <div>
+              <dt>Face</dt>
+              <dd id="faceCountValue">0</dd>
+            </div>
+            <div>
+              <dt>Pose</dt>
+              <dd id="poseCountValue">0 / 0</dd>
+            </div>
+            <div>
+              <dt>Hands</dt>
+              <dd id="handCountValue">0 / 0</dd>
+            </div>
+          </dl>
+        </article>
+        <article class="status-card recognition-debug-card">
+          <h2>Recognition</h2>
+          <dl>
+            <div>
+              <dt>State</dt>
+              <dd id="recognitionStatus">Idle</dd>
+            </div>
+            <div>
+              <dt>Activity</dt>
+              <dd id="activityStatus">Idle</dd>
+            </div>
+            <div>
+              <dt>Confidence</dt>
+              <dd id="confidenceValue">0.00</dd>
+            </div>
+            <div>
+              <dt>Segment</dt>
+              <dd id="segmentDurationValue">0 frames</dd>
+            </div>
+            <div>
+              <dt>Request</dt>
+              <dd id="recognitionRequestValue">None</dd>
+            </div>
+            <div>
+              <dt>Window</dt>
+              <dd id="recognitionWindowValue">0 x 0</dd>
+            </div>
+            <div>
+              <dt>In flight</dt>
+              <dd id="recognitionInFlightValue">0</dd>
+            </div>
+            <div>
+              <dt>Decoder</dt>
+              <dd id="recognitionDecoderValue">-</dd>
+            </div>
+            <div>
+              <dt>Gloss</dt>
+              <dd id="recognitionGlossValue">-</dd>
+            </div>
+            <div>
+              <dt>Error</dt>
+              <dd id="recognitionErrorValue">None</dd>
+            </div>
+          </dl>
+        </article>
+        <article class="status-card backend-debug-card">
+          <div class="card-header card-header--compact">
+            <h2>Backend Debug</h2>
+            <button
+              id="refreshBackendDebugButton"
+              class="secondary transcript-action"
+              type="button"
+            >
+              Refresh
+            </button>
+          </div>
+          <dl>
+            <div>
+              <dt>Mode</dt>
+              <dd id="backendModeValue">Loading</dd>
+            </div>
+            <div>
+              <dt>Model path</dt>
+              <dd id="backendModelPathValue">-</dd>
+            </div>
+            <div>
+              <dt>Model file</dt>
+              <dd id="backendModelExistsValue">-</dd>
+            </div>
+            <div>
+              <dt>Labels path</dt>
+              <dd id="backendLabelsPathValue">-</dd>
+            </div>
+            <div>
+              <dt>Labels file</dt>
+              <dd id="backendLabelsExistsValue">-</dd>
+            </div>
+            <div>
+              <dt>Labels</dt>
+              <dd id="backendLabelCountValue">-</dd>
+            </div>
+            <div>
+              <dt>Top K</dt>
+              <dd id="backendTopKValue">-</dd>
+            </div>
+          </dl>
+        </article>
+      </section>
+
+      <section class="stage-card">
+        <div id="stage" class="stage stage--mirror">
+          <video id="inputVideo" playsinline muted autoplay></video>
+          <canvas id="overlayCanvas"></canvas>
+          <aside class="result-overlay" aria-live="polite">
+            <p class="result-overlay__label">Result</p>
+            <p id="recognitionOverlayText" class="result-overlay__text">
+              你好
+            </p>
+          </aside>
+        </div>
+      </section>
+
+      <section class="transcript-support" aria-hidden="true">
+        <p id="exportStatusMessage"></p>
+        <div id="reviewAlert" class="review-alert review-alert--hidden"></div>
+        <p id="partialTranscript"></p>
+        <div id="partialAlternativesPanel" class="alternatives-panel alternatives-panel--hidden">
+          <ol id="partialAlternatives"></ol>
+        </div>
+        <p id="reviewQueueSummary"></p>
+        <ol id="finalTranscript"></ol>
+      </section>
+
+      <section class="status-card">
+        <div class="card-header">
+          <h2>Capture Guidance</h2>
+          <p id="guidanceBanner" class="guidance-banner guidance-banner--neutral">
+            Start the camera to check signer framing and tracking quality.
+          </p>
+        </div>
+        <div class="guidance-grid">
+          <div>
+            <p class="transcript-label">Tracking</p>
+            <ol id="trackingFeedback" class="tracking-list">
+              <li class="tracking-item tracking-item--neutral">
+                <span>Face</span>
+                <strong>Waiting</strong>
+              </li>
+              <li class="tracking-item tracking-item--neutral">
+                <span>Pose</span>
+                <strong>Waiting</strong>
+              </li>
+              <li class="tracking-item tracking-item--neutral">
+                <span>Left hand</span>
+                <strong>Waiting</strong>
+              </li>
+              <li class="tracking-item tracking-item--neutral">
+                <span>Right hand</span>
+                <strong>Waiting</strong>
+              </li>
+            </ol>
+          </div>
+          <div>
+            <p class="transcript-label">Collection tips</p>
+            <ul id="guidanceChecklist" class="guidance-list">
+              <li>Keep your face, shoulders, and both hands inside the frame.</li>
+              <li>Step back if wrists or fingertips clip against the camera edge.</li>
+              <li>Use even front lighting so hands stay separated from the background.</li>
+              <li>Pause briefly after each segment before exporting a session.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="status-card">
+        <h2>Errors</h2>
+        <p id="errorMessage" class="error-message">None</p>
+      </section>
+
+      <section class="status-card">
+        <h2>Blendshapes</h2>
+        <ol id="blendshapeList" class="blendshape-list"></ol>
+      </section>
+    </main>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

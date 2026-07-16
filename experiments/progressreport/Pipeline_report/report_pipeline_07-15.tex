@@ -1,0 +1,452 @@
+\documentclass[12pt, a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{parskip}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{mdframed}
+
+\definecolor{sectionblue}{RGB}{30, 80, 160}
+\definecolor{warnred}{RGB}{200, 50, 50}
+\definecolor{okgreen}{RGB}{34, 120, 60}
+\definecolor{boxgray}{RGB}{245, 245, 245}
+\definecolor{boxblue}{RGB}{232, 240, 254}
+
+\titleformat{\section}{\large\bfseries\color{sectionblue}}{}{0em}{}[\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries}{}{0em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{TSL Recognition Research}
+\lhead{Pipeline Report}
+\cfoot{\thepage}
+
+\setlist[itemize]{leftmargin=*, topsep=4pt, itemsep=2pt}
+
+\begin{document}
+
+% ── Title ──────────────────────────────────────────────────────────────────────
+\begin{center}
+    {\LARGE \textbf{Taiwan Sign Language Recognition}}\\[0.4em]
+    {\large How the Training Pipeline Works — Progress as of July 15, 2026}\\[0.8em]
+    {\normalsize
+        \textbf{Author:} Nguyen Ngoc Minh Xuan\\[0.3em]
+        \textbf{Supervisor:} Sam Tsai\\[0.3em]
+        MiTAC International Corporation $\cdot$ Internship Research\\[0.4em]
+        July 15, 2026
+    }
+\end{center}
+
+\vspace{1em}
+\hrule
+\vspace{1.5em}
+
+% ── 1. What We Are Building ────────────────────────────────────────────────────
+\section{What We Are Building}
+
+The goal is a system that can watch a person signing in Taiwan Sign Language (TSL)
+through a webcam and recognize what they are saying — in real time, on an ordinary
+computer, without a GPU or internet connection.
+
+This report explains \textbf{how the system is trained}: where the data comes from,
+how raw videos are turned into something a model can learn from, what results we
+have so far, and where we are headed next.
+
+\begin{mdframed}[backgroundcolor=boxblue, linecolor=sectionblue, linewidth=1pt]
+\textbf{Key result so far:} The system can correctly identify 45 different TSL signs
+with 66.4\% accuracy when tested on signers it has seen before. When tested on a
+completely new signer it has never seen, accuracy drops to 44.9\%. The bottleneck
+is not the model — it is the limited variety of signers in the training data.
+\end{mdframed}
+
+% ── 2. Where the Data Comes From ───────────────────────────────────────────────
+\section{Where the Data Comes From}
+
+\subsection{The TSL Government Corpus}
+
+All training data comes from the Taiwan government's publicly available sign language
+video library (\url{tslcorpus.moc.gov.tw}). This site hosts recordings of native TSL
+signers having natural conversations.
+
+We downloaded the complete library:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{What we downloaded} & \textbf{Amount} \\
+\midrule
+Video files & 404 videos \\
+Total storage & $\approx$34 GB \\
+Conversations recorded & 5,242 sentences \\
+Unique signers & 22 people (across 4 groups) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Crucially, each video comes with \textbf{automatic word-level timing data}: for every
+sign performed, the corpus records exactly when it starts and ends (down to the
+millisecond). This means we do not need to manually label when each sign happens
+— the government corpus provides this for free.
+
+\subsection{Why We Cannot Use All 6,000 Words}
+
+The corpus contains 6,085 unique words total, but most of them appear very rarely:
+
+\begin{center}
+\begin{tabular}{rl}
+\toprule
+\textbf{How often a word appears} & \textbf{Number of words} \\
+\midrule
+Only 1 time & 3,684 words \quad(60\% of all words) \\
+Only 2 times & 879 words \\
+Only 3 times & 419 words \\
+50 or more times & $\approx$30 words \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A model needs to see each sign \emph{many times, across many signers} to learn it
+reliably. Seeing a sign only once or twice is not enough to generalize. We therefore
+selected only the words that appear \textbf{50 or more times} across all videos,
+which gave us \textbf{45 usable signs} for Phase 1 training.
+
+% ── 3. How We Turn Videos into Training Data ───────────────────────────────────
+\section{How We Turn Videos into Training Data}
+
+Getting from a raw 34 GB collection of sign language videos to a trained model
+requires four steps. Each step transforms the data into a form that is more useful
+for machine learning.
+
+\subsection{Step 1 — Cut Out Individual Signs}
+
+Using the timing data from the corpus, we cut each target sign out of the full video.
+For example, if the corpus says the sign for ``GO'' (去) appears in video G1C2 from
+second 3.020 to second 3.466, we extract exactly that 0.45-second clip.
+
+We also generate three speed variants of each clip (at 75\%, 85\%, and 100\% of
+original speed) to give the model more variety to learn from. This tripled our
+dataset:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{} & \textbf{Count} \\
+\midrule
+Target signs & 45 \\
+Unique sign occurrences extracted & $\approx$7,900 \\
+Total clips after speed variation & 23,772 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Step 2 — Convert Each Frame into a Skeleton}
+
+Raw video frames contain a lot of information the model does not need: background,
+clothing color, skin tone, lighting. We want the model to focus on \emph{movement and
+shape} only.
+
+We use \textbf{MediaPipe HolisticLandmarker} (an open-source tool from Google) to
+convert each video frame into a stick-figure skeleton. It detects and tracks:
+
+\begin{itemize}
+    \item Both hands: 21 points per hand (fingertips, knuckles, wrist)
+    \item Body: 8 key joints (shoulders, elbows, wrists, hips)
+    \item Face: 40 points (eyebrows and mouth outline)
+\end{itemize}
+
+The result is a set of $(x, y)$ coordinates for each point — a stick figure that
+captures the signer's exact pose in that moment, stripped of all irrelevant visual
+information.
+
+\subsection{Step 3 — Represent Each Frame as a List of 180 Numbers}
+
+The skeleton coordinates are assembled into a single list of \textbf{180 numbers}
+per frame:
+
+\begin{center}
+\begin{tabular}{llr}
+\toprule
+\textbf{Body part} & \textbf{Points tracked} & \textbf{Numbers} \\
+\midrule
+Left hand  & 21 points $\times$ x and y & 42 \\
+Right hand & 21 points $\times$ x and y & 42 \\
+Body joints & 8 points $\times$ x and y & 16 \\
+Face (eyebrows + mouth) & 40 points $\times$ x and y & 80 \\
+\midrule
+\textbf{Total per frame} & & \textbf{180} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+All coordinates are measured \emph{relative to the signer's own shoulder width} —
+not in absolute pixels. This means the numbers mean the same thing regardless of
+whether the signer is standing close to or far from the camera, or whether they are
+tall or short.
+
+A single sign clip (say, 1 second at 30 frames per second) becomes a table of
+30 rows × 180 columns. This table is what the model reads.
+
+\subsection{Step 4 — Train a Model to Recognize Patterns Over Time}
+
+A sign is not a single pose — it is a \emph{movement over time}. The model must
+read the sequence of frames and recognize the pattern.
+
+We use a \textbf{Bidirectional GRU} (BiGRU) — a type of neural network designed
+specifically for reading sequences. Think of it like reading a sentence: you need to
+see all the words in order to understand the meaning. The BiGRU reads the 180-number
+frames one by one, in both forward and backward order, and builds up an understanding
+of what sign is being performed. An attention mechanism then highlights which moments
+in the clip are most important for making the decision.
+
+The model outputs a probability for each of the 45 signs — whichever has the highest
+probability is the prediction.
+
+% ── 4. What the Model Has Learned So Far ──────────────────────────────────────
+\section{What the Model Has Learned So Far (Phase 1)}
+
+We trained six versions of the model, improving it step by step:
+
+{\small
+\begin{tabularx}{\textwidth}{p{1.4cm} p{1.6cm} p{3.8cm} X}
+\toprule
+\textbf{Version} & \textbf{Accuracy} & \textbf{What changed} & \textbf{What we learned} \\
+\midrule
+v1 & 94\% (false) & First attempt &
+  The result was fake: the model had seen different-speed copies of the same clip
+  in both training and testing. \\
+v2 & 59.0\% & Fixed the data split &
+  The real starting point after correcting the mistake. \\
+v3 & 53.0\% & Added more input features &
+  Adding more numbers per frame made things worse — the model needs more data,
+  not more complexity. \\
+v4 & 56.4\% & Added data augmentation + weighted loss &
+  The weighted loss backfired: it forced the model to guess rare signs too often. \\
+\textbf{v4b} & \textbf{66.4\%} & Removed the weighted loss &
+  Best result. Simple approach works better than complex tricks. \\
+TCN v1 & 66.3\% & Replaced BiGRU with a different model type &
+  Identical result — the model type is not the limiting factor. \\
+\bottomrule
+\end{tabularx}
+}
+
+\medskip
+The clearest insight from this table: \textbf{v4b (BiGRU) and TCN reach the same
+66\% ceiling}. Changing the model type made no difference. Something else is
+holding the performance back.
+
+% ── 5. Why the Model Struggles with New Users ──────────────────────────────────
+\section{Why the Model Struggles with New Users}
+
+\subsection{Testing Question 1: Does the model actually read movement?}
+
+Before blaming the data, we first checked whether the model is actually doing
+something useful with the time dimension. We ran a simpler comparison:
+instead of reading the sequence over time, we gave the model only the
+\emph{average} skeleton position across the whole clip (a single snapshot, not a
+movie).
+
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+\textbf{Approach} & \textbf{Accuracy} \\
+\midrule
+Average skeleton only (no time) & 39.5\% \\
+Full sequence with BiGRU (time-aware) & 66.4\% \\
+\midrule
+\textbf{Gain from reading movement} & \textbf{$+$26.9\%} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The 26.9\% improvement confirms the model is genuinely reading the movement of
+signs — not just recognizing static hand shapes. The skeleton representation
+is working.
+
+\subsection{Testing Question 2: Does it work for a new signer?}
+
+We held out one person — signer C15 — completely from training (101 clips,
+covering 35 of the 45 signs). We trained on everyone else, then tested on C15 only.
+
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+\textbf{Situation} & \textbf{Accuracy} \\
+\midrule
+Testing on signers the model has seen before & 66.4\% \\
+Testing on signer C15 (never seen in training) & 44.9\% \\
+\midrule
+\textbf{Drop} & \textbf{$-$21.5\%} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The drop is significant. The model has learned \emph{some} things that
+generalize across signers — otherwise it would score close to 0\% on a new
+person. But a 21.5\% drop means it has also learned habits specific to the
+people it was trained on.
+
+\subsection{The Root Cause: Not Enough Variety in the Training Data}
+
+\begin{mdframed}[backgroundcolor=boxgray, linecolor=sectionblue, linewidth=1pt]
+The corpus has 22 unique signers, but the distribution is very uneven. Three or
+four signers dominate — each with 15--16 recording sessions — while many others
+appear only once or twice. The model has seen the same people's signing style so
+many times that it has partially learned ``how this person signs'' rather than
+``what this sign means.'' Changing the model architecture will not fix this.
+The solution is training data with more diverse signers.
+\end{mdframed}
+
+\subsection{Which Signs Already Generalize Well}
+
+Looking at per-sign accuracy on signer C15 reveals which signs the model has
+\emph{truly learned} versus which it has only memorized:
+
+\begin{tabularx}{\textwidth}{p{3.2cm} p{2.8cm} X}
+\toprule
+\textbf{Category} & \textbf{Accuracy on new signer} & \textbf{Signs} \\
+\midrule
+\textbf{Reliable} ($\geq$50\%) & 50\% -- 100\% &
+  BUY, FINISH, IF, NEED, RECENTLY, SELF, THEY, THIS, WILL,
+  GREAT, YOU, BEFORE, GO, HE, NOW, WANT, WE, WHERE \\
+\midrule
+Borderline (30--49\%) & 30\% -- 49\% &
+  EAT, PHONE, FRIEND, HAVE, WORK \\
+\midrule
+Not reliable ($<$30\%) & below 30\% &
+  AGAIN, CAN, CANT, COMMUNICATE, and others \\
+\bottomrule
+\end{tabularx}
+
+\medskip
+The \textbf{18 ``reliable'' signs} form the confirmed vocabulary for Phase 2.
+These are signs where the model has learned something that transfers across
+different signers.
+
+% ── 6. Next Step: Recognizing Full Sentences ───────────────────────────────────
+\section{Next Step: Recognizing Full Sentences (Phase 2)}
+
+\subsection{The Problem with Phase 1}
+
+Phase 1 recognizes \emph{one isolated sign at a time}: give the model a
+pre-cut clip of a single sign, and it tells you which sign it is. This is
+useful for understanding the technology, but not for a real product — people
+sign in sentences, not one word at a time, and we cannot expect a real user
+to pause between every sign.
+
+\subsection{The New Approach}
+
+In Phase 2, the model watches a continuous signing video and outputs a
+\emph{sequence of words} — the full sentence. The key technology enabling
+this is called \textbf{CTC (Connectionist Temporal Classification)}.
+
+In simple terms: instead of outputting one label at the end, the model
+outputs a guess at every single frame of the video. CTC then collapses
+this frame-by-frame output into a clean word sequence, automatically
+figuring out where one sign ends and the next begins — without needing
+to be told in advance.
+
+This is the same approach used in voice-to-text systems that transcribe
+continuous speech without requiring pauses between words.
+
+\subsection{Smoke Test Results (July 15, 2026)}
+
+Before collecting real sentence data (which requires organizing recording
+sessions with multiple people), we first verified that the architecture
+actually works. We built \emph{synthetic} sentence examples by
+concatenating clips of individual signs end-to-end, then checked whether
+the model could learn to decode the correct word sequence.
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{Test condition} & \textbf{Result} \\
+\midrule
+Model architecture & BiGRU encoder (from Phase 1) + CTC output layer \\
+Training examples & 1,640 synthetic sentences \\
+Vocabulary & 18 signs \\
+Word Error Rate & \textbf{45.6\%} (target: below 50\%) \\
+Exact sentence match & 8.5\% \\
+\textbf{Verdict} & \textbf{PASS — architecture is viable} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A Word Error Rate of 45.6\% means that on average, roughly half the words
+in a sentence are decoded correctly on the first attempt. This is not yet
+good enough for a real product, but it is sufficient to confirm the
+approach works and is worth investing in real data collection.
+
+\textbf{Where errors occur.} Looking at the decoded sentences reveals a
+clear pattern — the errors are not random:
+
+\begin{center}
+\begin{tabular}{p{5.5cm} p{5.5cm}}
+\toprule
+\textbf{What the model saw} & \textbf{What it predicted} \\
+\midrule
+IF THEY FINISH \underline{BEFORE} & IF THEY FINISH \underline{NOW} \\
+THEY \underline{RECENTLY} GO WHERE & THEY GO WHERE \\
+THEY \underline{NEED} BUY THIS & THEY BUY THIS \\
+YOU \underline{NEED} FINISH & YOU FINISH \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Two patterns stand out: RECENTLY and NEED are frequently dropped or
+confused. Both are signs with fewer training examples than the others.
+BEFORE and NOW are sometimes swapped — these two signs are visually similar
+(both use the same hand shape; only the direction differs). These are
+learnable problems, not fundamental limitations.
+
+\subsection{What Comes Next}
+
+The architecture is validated. The next step is collecting real continuous
+sentence data:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{Requirement} & \textbf{Target} \\
+\midrule
+Unique sentences to record & $\approx$200 \\
+Number of signers & $\geq$5 (diverse backgrounds) \\
+Total recordings & $\approx$1,000 \\
+Words per sentence & 3--6 words \\
+Vocabulary & 18 confirmed signs \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% ── 7. Summary ─────────────────────────────────────────────────────────────────
+\section{Summary}
+
+\begin{tabularx}{\textwidth}{X p{3.2cm}}
+\toprule
+\textbf{What we did / found} & \textbf{Status} \\
+\midrule
+Built end-to-end pipeline: government corpus $\to$ skeleton features $\to$ trained model
+  & \textcolor{okgreen}{\textbf{Done}} \\
+Phase 1: 45-sign recognizer, 66.4\% accuracy on known signers
+  & \textcolor{okgreen}{\textbf{Done}} \\
+Confirmed: bottleneck is signer diversity in data, not model architecture
+  & \textcolor{okgreen}{\textbf{Confirmed}} \\
+Identified 18 signs that already generalize to new signers
+  & \textcolor{okgreen}{\textbf{Done}} \\
+Tested Phase 2 CTC architecture on synthetic sentences: WER 45.6\% — PASS
+  & \textcolor{okgreen}{\textbf{Done}} \\
+\midrule
+Collect real continuous sentence data (5 signers, $\approx$1,000 recordings)
+  & \textcolor{warnred}{\textbf{Next step}} \\
+Train and evaluate full Phase 2 model on real data
+  & \textcolor{warnred}{\textbf{Pending}} \\
+\bottomrule
+\end{tabularx}
+
+\end{document}

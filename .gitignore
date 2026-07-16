@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+*.egg-info/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Large data — put on Drive instead
+*.npy
+*.mp4
+*.avi
+*.zip
+features.zip
+
+# Model weights & ONNX exports
+*.pt
+*.pth
+*.h5
+*.onnx
+
+# Dataset caches (re-downloadable)
+_video_cache/
+_api_cache/
+
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.out
+*.toc
+*.lof
+*.lot
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

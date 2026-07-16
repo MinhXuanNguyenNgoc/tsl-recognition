@@ -1,0 +1,9 @@
+HOW_TO_GO_TAIPEI_101_STATION
+MY_PHONE_LOST
+WHERE_IS_THE_RESTROOM
+CANT_EXIT_THE_STATION
+
+
+train_json.bat tsl_data\4-ExitStation\signer_1 CANT_EXIT_THE_STATION signer_1 train
+.venv311\Scripts\python.exe -m training.preprocess.build_feature_dataset
+.venv311\Scripts\python.exe -m training.train.train_tsl_classifier

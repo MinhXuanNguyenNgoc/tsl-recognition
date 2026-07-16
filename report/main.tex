@@ -1,0 +1,813 @@
+\documentclass[12pt, a4paper]{article}
+
+% ── Packages ──────────────────────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{float}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{parskip}
+\usepackage{colortbl}
+\usepackage{amsmath}
+\usepackage{listings}
+\usepackage{microtype}
+\usepackage{ragged2e}
+\arrayrulecolor{gray!40}
+\newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+
+% ── Listings (code) ───────────────────────────────────────────────────────────
+\definecolor{codebg}{gray}{0.96}
+\definecolor{codeframe}{gray}{0.80}
+\definecolor{codecomment}{gray}{0.45}
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  commentstyle=\color{codecomment}\itshape,
+  keywordstyle=\bfseries,
+  breaklines=true,
+  breakatwhitespace=true,
+  showstringspaces=false,
+  tabsize=4,
+  captionpos=b,
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  numbersep=6pt,
+}
+
+% ── Page style ────────────────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{TSL Recognition — Phase 1 Research Report}
+\lhead{\leftmark}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ── Section style ─────────────────────────────────────────────────────────────
+\titleformat{\section}{\large\bfseries}{{\thesection}}{1em}{}[\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries}{{\thesubsection}}{1em}{}
+
+% ── Colours ───────────────────────────────────────────────────────────────────
+\definecolor{green}{RGB}{0,150,60}
+\definecolor{orange}{RGB}{200,100,0}
+\definecolor{red}{RGB}{180,0,0}
+
+% ── Metadata ──────────────────────────────────────────────────────────────────
+\title{
+  \vspace{-1cm}
+  \large Taiwan Sign Language Recognition\\[0.4em]
+  \LARGE\bfseries Phase 1 Research Report\\[0.4em]
+  \large Corpus Training, Evaluation, and Analysis
+}
+\author{TSL PoC Research Team}
+\date{July 2026}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+\tableofcontents
+\newpage
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Introduction}
+
+This report documents Phase 1 of a proof-of-concept (PoC) system for real-time
+Taiwan Sign Language (TSL) recognition.
+The project goal is to investigate whether an existing sign language recognition
+pipeline—originally designed for American Sign Language (ASL)—can be adapted to
+TSL with minimal development effort, rather than building a recognizer from scratch.
+
+The approach taken is:
+\begin{enumerate}
+  \item Extract skeletal landmarks from webcam video using MediaPipe Holistic
+        (already available, hardware-accelerated in browser via WebAssembly).
+  \item Compress the landmark stream into a compact, signer-relative feature
+        vector (180 dimensions per frame).
+  \item Train a bidirectional GRU (BiGRU) sequence classifier on a government
+        TSL corpus of~23{,}742 labeled clips covering 45 word-level signs.
+  \item Evaluate on held-out data and analyse the model's limitations.
+\end{enumerate}
+
+Phase 1 addresses steps 1--3 and produces a trained artifact that can serve as
+the initialization for Phase 2, which will fine-tune the model on data from
+actual users.
+
+\subsection{Scope of this report}
+
+\begin{itemize}
+  \item Architecture and feature design decisions (Section~\ref{sec:arch})
+  \item Dataset description and augmentation strategy (Section~\ref{sec:data})
+  \item A critical data-split error discovered during evaluation, its root cause,
+        and the corrected methodology (Section~\ref{sec:split})
+  \item Phase 1 training results and per-class analysis (Section~\ref{sec:results})
+  \item Key findings and limitations (Section~\ref{sec:findings})
+  \item Phase 2 design: cross-signer fine-tuning (Section~\ref{sec:phase2})
+  \item Annotated source code for all major components (Appendix~\ref{app:code})
+\end{itemize}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{System Architecture}
+\label{sec:arch}
+
+\subsection{End-to-end pipeline}
+
+\begin{center}
+\begin{tabular}{ccccc}
+  \textbf{Webcam} & $\rightarrow$ &
+  \textbf{MediaPipe Holistic} & $\rightarrow$ &
+  \textbf{180-dim features}\\
+  & & (WASM, browser) & & per frame\\[0.5em]
+  & & & $\downarrow$ & \\[0.5em]
+  \textbf{Prediction} & $\leftarrow$ &
+  \textbf{BiGRU classifier} & $\leftarrow$ &
+  \textbf{120-frame window}\\
+  (top-1 label) & & (Python backend) & & (4 seconds)
+\end{tabular}
+\end{center}
+
+The browser extracts landmarks at 24--30\,fps and sends a fixed-length feature
+window to a Python HTTP backend via \texttt{POST /recognize}.
+The backend loads the trained ONNX model and returns the top-1 predicted label.
+This separation allows the compute-intensive MediaPipe model to run on the
+client GPU (WebGL/WASM) while the GRU classifier runs on the server CPU.
+
+\subsection{Feature extraction (180 dimensions)}
+\label{sec:features}
+
+Each frame is represented as a flat 180-dimensional vector built from four
+landmark groups, all expressed in a signer-relative coordinate frame:
+
+\begin{center}
+\begin{tabular}{lrrl}
+  \toprule
+  Group & Landmarks & Dims & Source \\
+  \midrule
+  Left hand  & 21 & 42 & $(x, y)$ per keypoint \\
+  Right hand & 21 & 42 & $(x, y)$ per keypoint \\
+  Body       &  8 & 16 & Selected pose joints (shoulders, elbows, wrists, hips) \\
+  Face       & 40 & 80 & Selected face-mesh points (eyes, nose, lips, jaw) \\
+  \midrule
+  \textbf{Total} & & \textbf{180} & \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Normalization.}
+Before stacking, all coordinates are transformed into a signer-relative frame:
+
+\[
+  \hat{x} = \frac{x - x_{\text{mid}}}{d_{\text{shoulder}}}, \quad
+  \hat{y} = \frac{y - y_{\text{mid}}}{d_{\text{shoulder}}}
+\]
+
+where $(x_{\text{mid}}, y_{\text{mid}})$ is the midpoint of the two shoulder
+landmarks, and $d_{\text{shoulder}}$ is their Euclidean distance.
+This normalization removes the effect of camera distance and body translation,
+leaving only the relative positions of the hands and face with respect to the
+signer's torso.
+
+\textbf{Temporal padding.}
+Sequences shorter than 120 frames are zero-padded at the end;
+sequences longer than 120 frames are truncated.
+This gives a fixed input tensor of shape $(B, 120, 180)$ for any batch size $B$.
+
+\subsection{BiGRU classifier}
+\label{sec:model}
+
+The classifier is a two-layer bidirectional GRU followed by a two-layer
+feed-forward head:
+
+\[
+  \mathbf{h}_T, \mathbf{c} = \text{BiGRU}(\mathbf{X};\, \theta_{\text{GRU}})
+\]
+\[
+  \hat{\mathbf{y}} = W_2\,\text{ReLU}(W_1 [\mathbf{h}^{\rightarrow}_L;\,
+                                                \mathbf{h}^{\leftarrow}_L] + b_1) + b_2
+\]
+
+where $[\mathbf{h}^{\rightarrow}_L;\, \mathbf{h}^{\leftarrow}_L]$ is the
+concatenated last hidden state from both directions of the final GRU layer
+(dimension 512).
+
+\begin{center}
+\begin{tabular}{lll}
+  \toprule
+  Component & Configuration & Output shape \\
+  \midrule
+  Input & $(B, 120, 180)$ & --- \\
+  BiGRU & hidden=256, 2 layers, dropout=0.3 & $(B, 120, 512)$ \\
+  Last-state concat & $[\mathbf{h}^{\rightarrow};\, \mathbf{h}^{\leftarrow}]$ & $(B, 512)$ \\
+  Linear + ReLU & $512 \rightarrow 128$ & $(B, 128)$ \\
+  Dropout & $p = 0.3$ & $(B, 128)$ \\
+  Linear (logits) & $128 \rightarrow 45$ & $(B, 45)$ \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+Total trainable parameters: approximately 1.9\,M.
+Training uses Adam ($\text{lr}=10^{-3}$), ReduceLROnPlateau (patience=3,
+factor=0.5), and early stopping (patience=7).
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Dataset}
+\label{sec:data}
+
+\subsection{Source corpus}
+
+The training data comes from a Taiwanese government TSL corpus, containing clips
+of 45 common word-level signs performed by signers from five demographic groups:
+
+\begin{center}
+\begin{tabular}{ll}
+  \toprule
+  Attribute & Value \\
+  \midrule
+  Vocabulary size & 45 word-level TSL signs \\
+  Total clips (after augmentation) & 23{,}742 \\
+  Demographic groups & Male / Female $\times$ age $<40$, 41--65, $>65$ \\
+  Number of unique signers & $\geq 5$ \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Speed augmentation}
+
+Each source clip is resampled at three speeds to increase temporal diversity:
+
+\begin{center}
+\begin{tabular}{lll}
+  \toprule
+  Variant & Speed factor & Suffix \\
+  \midrule
+  Slow & 0.75$\times$ & \texttt{\_x075} \\
+  Slightly slow & 0.85$\times$ & \texttt{\_x085} \\
+  Original & 1.00$\times$ & \texttt{\_x10} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+This 3$\times$ multiplier means the corpus expands from roughly 7{,}914 source
+clips to 23{,}742 augmented clips.
+The three variants of each source clip are nearly identical in content and differ
+only in playback rate—a fact that becomes critical in the data split discussion
+below.
+
+\subsection{Vocabulary}
+
+The 45 labels cover a range of common signs used in everyday TSL conversation:
+
+\medskip
+\noindent
+\texttt{AGAIN, BEFORE, BUT, BUY, CAN, CANT, COMMUNICATE, DEAF\_PERSON, EAT,
+FEEL, FINISH, FRIEND, GO, GREAT, HAVE, HE, HEARING\_PERSON, HOPE, IF, KNOW,
+LOOK, NEED, NOW, ONESELF, PERSON, PHONE, RECENTLY, SAME, SELF, SHE,
+SIGN\_LANGUAGE, STUDY, TEACHER, TELL, THAT, THEY, THIS, TIME, WANT, WE, WHAT,
+WHERE, WILL, WORK, YOU}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Data Split and Leakage}
+\label{sec:split}
+
+\subsection{Original split (flawed)}
+
+The initial training notebook split the 23{,}742 augmented clips randomly into
+train/val/test with an 80/10/10 ratio.
+This produced an apparent test accuracy of \textbf{94\%}, which was used in
+early reporting.
+
+\subsection{Root cause: leakage from speed augmentation}
+
+A subsequent verification experiment—running 50 unseen source clips through the
+trained model using Python feature extraction identical to training—produced only
+\textbf{36\% accuracy}.
+This large discrepancy prompted an investigation.
+
+The root cause is illustrated below:
+
+\begin{center}
+\begin{tabular}{lll}
+  \toprule
+  Source clip & Augmented variant & Assigned to \\
+  \midrule
+  \texttt{G2D1P3\_000} & \texttt{G2D1P3\_000\_x075.npy} & \textbf{train} \\
+  \texttt{G2D1P3\_000} & \texttt{G2D1P3\_000\_x085.npy} & \textbf{test} \\
+  \texttt{G2D1P3\_000} & \texttt{G2D1P3\_000\_x10.npy}  & \textbf{train} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+Because three speed variants of the same source clip were split randomly, the
+test set contained clips that were near-duplicates of training samples.
+The model learned to recognise source clips rather than generalise to new ones,
+inflating the test metric by approximately \textbf{35 percentage points}
+(94\% $\rightarrow$ 59\%).
+
+\subsection{Corrected split (source-based)}
+
+The fix is to split by \emph{unique source ID} rather than by augmented clip.
+All three speed variants of a source clip are assigned to the same fold before
+any split occurs.
+For each label, source IDs are shuffled and divided 80/10/10; the augmented
+clips then inherit their source's fold assignment.
+
+\begin{center}
+\begin{tabular}{lrr}
+  \toprule
+  Split & Old (random) & New (source-based) \\
+  \midrule
+  Train & 18{,}994 clips & $\approx$18{,}900 clips \\
+  Val   &  2{,}374 clips & $\approx$  2{,}400 clips \\
+  Test  &  2{,}374 clips & 2{,}370 clips \\
+  \midrule
+  Source overlap between train \& test & \textbf{yes} & \textbf{no} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Lesson learned.}
+Whenever temporal or appearance augmentation is applied to a base clip, the
+augmented variants must be grouped and split together.
+Random splitting after augmentation is a common pitfall that inflates evaluation
+metrics without improving real-world performance.
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Phase 1 Training Results}
+\label{sec:results}
+
+\subsection{Training curve}
+
+Training with the corrected split converged in 21 epochs before early stopping
+was triggered:
+
+\begin{center}
+\begin{tabular}{rcc}
+  \toprule
+  Epoch & Train acc & Val acc \\
+  \midrule
+   1  & 0.261 & 0.324 \\
+   5  & 0.613 & 0.530 \\
+  10  & 0.754 & 0.582 \\
+  14  & 0.785 & \textbf{0.602} \\
+  21  & 0.824 & 0.592 \\
+  \midrule
+  Best val & \multicolumn{2}{c}{0.602 (epoch 14)} \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Test set evaluation}
+
+\begin{center}
+\begin{tabular}{lcccc}
+  \toprule
+  Metric & Value \\
+  \midrule
+  Test accuracy & \textbf{59\%} \\
+  Macro avg F1  & 0.51 \\
+  Weighted avg F1 & 0.58 \\
+  Test samples  & 2{,}370 \\
+  Random baseline (45 classes) & 2.2\% \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Per-class analysis}
+
+Table~\ref{tab:perclass} shows precision, recall, and F1 for all 45 classes.
+
+\begin{longtable}{lcccc}
+  \caption{Per-class results on test set (2{,}370 samples).
+           \textcolor{green}{Green}: F1 $\geq$ 0.70.
+           \textcolor{red}{Red}: F1 $<$ 0.25.}
+  \label{tab:perclass}\\
+  \toprule
+  Label & Precision & Recall & F1 & Support \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Label & Precision & Recall & F1 & Support \\
+  \midrule
+  \endhead
+  \midrule
+  \multicolumn{5}{r}{\small continued on next page}\\
+  \endfoot
+  \bottomrule
+  \endlastfoot
+  AGAIN       & 0.76 & 0.54 & 0.63 &  57 \\
+  BEFORE      & 0.84 & 0.58 & 0.69 &  36 \\
+  BUT         & 0.64 & 0.50 & 0.56 &  18 \\
+  \textcolor{red}{BUY}
+              & 0.00 & 0.00 & \textcolor{red}{0.00} &  21 \\
+  CAN         & 0.60 & 0.45 & 0.51 &  69 \\
+  CANT        & 0.33 & 0.17 & \textcolor{red}{0.22} &  18 \\
+  COMMUNICATE & 0.86 & 0.57 & 0.69 &  21 \\
+  DEAF\_PERSON& 0.55 & 0.50 & 0.52 &  48 \\
+  EAT         & 0.25 & 0.12 & \textcolor{red}{0.17} &  24 \\
+  FEEL        & 0.39 & 0.50 & 0.44 &  18 \\
+  FINISH      & 0.64 & 0.53 & 0.58 &  30 \\
+  FRIEND      & 1.00 & 0.30 & 0.46 &  30 \\
+  \textcolor{green}{GO}
+              & 0.80 & 0.66 & \textcolor{green}{0.72} & 153 \\
+  GREAT       & 0.58 & 0.41 & 0.48 &  51 \\
+  HAVE        & 0.44 & 0.53 & 0.48 &  93 \\
+  HE          & 0.44 & 0.43 & 0.44 &  72 \\
+  HEARING\_PERSON
+              & 1.00 & 0.14 & \textcolor{red}{0.25} &  21 \\
+  HOPE        & 0.60 & 0.60 & 0.60 &  15 \\
+  \textcolor{green}{IF}
+              & 1.00 & 0.67 & \textcolor{green}{0.80} &  33 \\
+  KNOW        & 0.67 & 0.50 & 0.57 &  24 \\
+  LOOK        & 0.18 & 0.17 & \textcolor{red}{0.17} &  18 \\
+  NEED        & 0.68 & 0.43 & 0.52 &  63 \\
+  \textcolor{green}{NOW}
+              & 0.90 & 0.75 & \textcolor{green}{0.82} &  36 \\
+  ONESELF     & 0.60 & 0.45 & 0.52 &  33 \\
+  PERSON      & 0.75 & 0.29 & 0.41 &  21 \\
+  \textcolor{green}{PHONE}
+              & 0.84 & 0.75 & \textcolor{green}{0.79} &  36 \\
+  RECENTLY    & 0.55 & 0.29 & 0.38 &  21 \\
+  SAME        & 0.62 & 0.73 & 0.67 &  33 \\
+  SELF        & 0.57 & 0.95 & 0.71 & 564 \\
+  SHE         & 0.38 & 0.40 & 0.39 &  15 \\
+  \textcolor{green}{SIGN\_LANGUAGE}
+              & 1.00 & 0.58 & \textcolor{green}{0.73} &  33 \\
+  STUDY       & 0.71 & 0.56 & 0.62 &  18 \\
+  TEACHER     & 0.21 & 0.29 & \textcolor{red}{0.24} &  24 \\
+  TELL        & 0.46 & 0.33 & 0.39 &  36 \\
+  THAT        & 0.16 & 0.18 & \textcolor{red}{0.17} &  39 \\
+  THEY        & 0.75 & 0.40 & 0.52 &  30 \\
+  THIS        & 0.52 & 0.54 & 0.53 &  99 \\
+  TIME        & 0.59 & 0.54 & 0.57 &  24 \\
+  WANT        & 0.79 & 0.26 & 0.39 &  42 \\
+  WE          & 1.00 & 0.44 & \textcolor{green}{0.62} &  27 \\
+  WHAT        & 0.46 & 0.49 & 0.48 &  87 \\
+  \textcolor{green}{WHERE}
+              & 1.00 & 0.50 & \textcolor{green}{0.67} &  12 \\
+  WILL        & 0.69 & 0.43 & 0.53 &  42 \\
+  \textcolor{green}{WORK}
+              & 0.84 & 0.63 & \textcolor{green}{0.72} &  57 \\
+  YOU         & 0.78 & 0.50 & 0.61 & 108 \\
+\end{longtable}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Key Findings and Limitations}
+\label{sec:findings}
+
+\subsection{Finding 1 — Data leakage inflated the initial metric by 35 pp}
+
+The 94\% test accuracy reported initially was an artefact of data leakage, not
+genuine generalisation.
+After correcting the split to be source-clip-based, the true accuracy is 59\%.
+This finding has two implications:
+
+\begin{enumerate}
+  \item Any pipeline that applies clip-level augmentation must group augmented
+        variants before splitting.
+  \item Reported accuracies should always be validated against a held-out set
+        with zero overlap at the \emph{source} level, not the sample level.
+\end{enumerate}
+
+\subsection{Finding 2 — Class imbalance causes SELF to dominate predictions}
+
+The SELF class contains 564 test samples, roughly 10$\times$ the median class
+size ($\approx$30--50 samples).
+The model achieves 95\% recall on SELF but only 57\% precision, meaning a large
+fraction of other signs are misclassified as SELF.
+This suggests the model learned to use SELF as a default prediction when
+uncertain.
+
+\textbf{Mitigation for Phase 2:} Use class-frequency-weighted cross-entropy loss
+during fine-tuning to penalise SELF over-prediction.
+
+\subsection{Finding 3 — Strong vs.\ weak class pattern}
+
+Classes with visually distinctive handshapes and stable motion patterns achieve
+high F1 (e.g., IF~0.80, NOW~0.82, PHONE~0.79, SIGN\_LANGUAGE~0.73).
+Classes with subtle or ambiguous motion (BUY, LOOK, THAT, EAT) perform poorly.
+This is consistent with the known difficulty of distinguishing similar-looking
+signs in landmark-only systems—the absence of colour, texture, and depth
+information limits discriminability.
+
+\subsection{Finding 4 — Cross-signer gap is the main unknown for real product}
+
+Phase 1 trains and evaluates on the same corpus (different clips, but same
+signer pool).
+In a real product, the model must generalise to arbitrary users whose signing
+style, speed, and handshape may differ significantly from the corpus signers.
+The 59\% corpus-to-corpus accuracy does not directly predict cross-signer
+accuracy.
+
+A preliminary live-demo test (researcher signing in front of webcam without
+prior training data) showed low recognition rate, consistent with a large
+cross-signer gap.
+Quantifying this gap is the primary goal of Phase 2.
+
+\subsection{Finding 5 — Architecture is not the bottleneck}
+
+The BiGRU with 1.9\,M parameters converges to $\approx$82\% training accuracy
+but only 60\% validation accuracy, indicating moderate overfitting given the
+dataset size ($\approx$19\,K training samples, 45 classes).
+Switching to a heavier model (e.g., SignBERT, SPOTER) is unlikely to improve
+real-world accuracy without addressing data diversity first.
+
+The bottleneck is data: \textbf{diversity of signers} and, in the product
+context, \textbf{user-specific adaptation}.
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Phase 2 Design: Cross-Signer Fine-Tuning}
+\label{sec:phase2}
+
+Phase 2 tests the hypothesis that fine-tuning the Phase 1 model on a small
+amount of data from a target signer produces a model that works in real time
+for that signer.
+
+\subsection{Strategy}
+
+\begin{enumerate}
+  \item \textbf{Select a target vocabulary} of 5--8 signs from the Phase 1
+        label set, prioritising high-F1 classes (IF, NOW, PHONE, GO, WORK)
+        that are also meaningful for a demo context.
+  \item \textbf{Collect 20--30 clips} of the target signer performing each
+        selected sign, using the existing Export Window button in the web demo.
+  \item \textbf{Replace the classifier head}: discard the $128 \rightarrow 45$
+        output layer; add a new $128 \rightarrow N$ layer for the target
+        vocabulary size $N$.
+  \item \textbf{Fine-tune all layers} with a small learning rate
+        ($10^{-4}$) and class-weighted cross-entropy loss (inverse frequency
+        per class).
+  \item \textbf{Evaluate}: run the fine-tuned model in the button-trigger live
+        demo and report per-class accuracy.
+\end{enumerate}
+
+\subsection{Expected outcome and success criterion}
+
+If cross-signer fine-tuning is effective, we expect:
+
+\begin{itemize}
+  \item Fine-tuned accuracy on target signer's held-out clips $\geq 70\%$,
+        compared to $\leq 25\%$ with Phase 1 weights without fine-tuning.
+  \item Subjective usability: correct top-1 prediction on $\geq 3$ out of 5
+        live signing attempts per sign.
+\end{itemize}
+
+If these criteria are not met, it indicates that the cross-signer gap cannot
+be bridged with $\sim$25 samples per class and the approach requires either
+more user data or a richer feature representation (e.g., 3D landmarks, depth).
+
+\subsection{Data requirements}
+
+A TSL signer is required to record training data.
+The recording setup uses the existing web demo:
+\begin{enumerate}
+  \item Start the demo server (\texttt{py -3.11 experiments/demo\_server.py}).
+  \item For each target sign, perform the sign 25--30 times, clicking
+        \textbf{Export Window} after each attempt.
+  \item Name files as \texttt{<LABEL>-<NN>.json}
+        (e.g., \texttt{GO-01.json}, \texttt{GO-02.json}).
+  \item Run the feature extractor and fine-tuning notebook on Colab.
+\end{enumerate}
+
+\subsection{Status}
+
+Phase 2 is \textbf{pending data collection}.
+The fine-tuning infrastructure (notebook, export script, demo server) is fully
+implemented and ready.
+The blocking dependency is access to a TSL signer for data recording.
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Is this direction viable for a real product?}
+
+The Phase 1 results suggest the landmark-based BiGRU approach learns meaningful
+representations from the corpus: 59\% on 45 classes vastly exceeds the 2.2\%
+random baseline, and the strong-class results (F1~0.80 for IF, 0.82 for NOW)
+confirm the model captures sign-specific motion patterns.
+
+However, three gaps must be closed before this becomes a real product:
+
+\begin{enumerate}
+  \item \textbf{Cross-signer generalisation}: Demonstrated by Phase 2.
+  \item \textbf{Class imbalance}: Addressable with weighted loss in Phase 2.
+  \item \textbf{Feature richness}: The 180-dim landmark representation discards
+        colour, texture, and depth.
+        If cross-signer accuracy remains low after fine-tuning, richer features
+        (or a dedicated RGB-based model) may be necessary.
+\end{enumerate}
+
+\subsection{Why BiGRU over a Transformer?}
+
+For this dataset size ($\approx$19\,K training clips, 45 classes, 180-dim input),
+a Transformer would require significantly more data to outperform a well-tuned
+GRU.
+Transformers also add inference latency and model complexity without a clear
+benefit at this scale.
+The BiGRU is retained for Phase 2; the architecture decision should be revisited
+if and when training data exceeds $\sim$100\,K clips.
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Conclusion}
+\label{sec:conclusion}
+
+Phase 1 successfully trained a BiGRU classifier on a 45-class government TSL
+corpus and achieved \textbf{59\% accuracy} on a properly constructed held-out
+set.
+The work also uncovered and corrected a data leakage error that had inflated
+the apparent accuracy to 94\%.
+
+The key conclusion is: \textbf{the architecture is not the bottleneck—data
+diversity is.}
+The Phase 1 model provides a valid initialisation for Phase 2 fine-tuning, and
+the Phase 2 experiment will determine whether the landmark-based approach is
+viable for cross-signer real-time recognition.
+
+% ══════════════════════════════════════════════════════════════════════════════
+\appendix
+\section{Source Code}
+\label{app:code}
+
+\subsection{Feature extraction (\texttt{experiments/tsl\_dataset/feature\_extractor.py})}
+
+\begin{lstlisting}[caption={180-dim feature extraction from MediaPipe landmarks}]
+BODY_IDX = [11, 12, 13, 14, 15, 16, 23, 24]  # shoulders, elbows, wrists, hips
+FACE_IDX = [
+    # Eyes, eyebrows
+    70, 63, 105, 66, 107, 55, 65, 52, 53, 46,
+    300, 293, 334, 296, 336, 285, 295, 282, 283, 276,
+    # Lips
+    61, 185, 40, 39, 37, 0, 267, 269, 270, 409,
+    # Jaw line
+    291, 375, 321, 405, 314, 17, 84, 181, 91, 146,
+]
+
+def _normalize(landmarks, origin, scale):
+    """Shift to signer-relative frame and scale by shoulder width."""
+    out = []
+    for lm in landmarks:
+        out.extend([(lm.x - origin[0]) / scale,
+                    (lm.y - origin[1]) / scale])
+    return out
+
+def extract_frame_features(result) -> np.ndarray | None:
+    """Return 180-dim feature vector for one MediaPipe Holistic result."""
+    pose = result.pose_landmarks
+    if pose is None:
+        return None
+
+    ls, rs = pose[11], pose[12]            # left/right shoulder
+    origin = ((ls.x + rs.x) / 2, (ls.y + rs.y) / 2)
+    scale  = ((ls.x - rs.x)**2 + (ls.y - rs.y)**2)**0.5
+    if scale < 1e-6:
+        return None
+
+    left_hand  = result.left_hand_landmarks  or [_zero()] * 21
+    right_hand = result.right_hand_landmarks or [_zero()] * 21
+    body       = [pose[i] for i in BODY_IDX]
+    face       = [result.face_landmarks[i] for i in FACE_IDX] \
+                 if result.face_landmarks else [_zero()] * 40
+
+    feats = (_normalize(left_hand,  origin, scale) +   # 42
+             _normalize(right_hand, origin, scale) +   # 42
+             _normalize(body,       origin, scale) +   # 16
+             _normalize(face,       origin, scale))    # 80
+    return np.array(feats, dtype=np.float32)           # 180
+\end{lstlisting}
+
+\subsection{BiGRU classifier (\texttt{experiments/bigru/train\_bigru\_proper\_split.ipynb})}
+
+\begin{lstlisting}[caption={BiGRU model definition (PyTorch)}]
+class BiGRUClassifier(nn.Module):
+    def __init__(self, input_dim=180, hidden=256,
+                 layers=2, num_classes=45, dropout=0.3):
+        super().__init__()
+        self.gru = nn.GRU(
+            input_dim, hidden, num_layers=layers,
+            batch_first=True, bidirectional=True,
+            dropout=dropout if layers > 1 else 0,
+        )
+        self.classifier = nn.Sequential(
+            nn.Linear(hidden * 2, 128),
+            nn.ReLU(),
+            nn.Dropout(dropout),
+            nn.Linear(128, num_classes),
+        )
+
+    def forward(self, x):
+        _, h = self.gru(x)
+        # Concatenate last hidden state from both directions
+        h = torch.cat([h[-2], h[-1]], dim=-1)  # (B, 512)
+        return self.classifier(h)               # (B, num_classes)
+\end{lstlisting}
+
+\subsection{Source-based data split}
+
+\begin{lstlisting}[caption={Correct split grouping augmented clips by source ID}]
+import numpy as np
+from collections import defaultdict
+
+# Strip speed suffix to recover source ID
+# e.g. "G2D1P3_000_x075"  ->  "G2D1P3_000"
+for npy in (FEATURES_DIR / label).glob('*.npy'):
+    stem = npy.stem
+    for suffix in ('_x075', '_x085', '_x10'):
+        if stem.endswith(suffix):
+            source_id = stem[:-len(suffix)]
+            break
+    else:
+        source_id = stem  # no suffix found
+
+# Group clip indices by source
+source_to_indices = defaultdict(list)
+for i, sid in enumerate(source_ids):
+    source_to_indices[sid].append(i)
+
+# Per-label 80/10/10 split by source (not by clip)
+np.random.seed(42)
+for label in labels:
+    label_sources = sorted(s for s in source_to_indices
+                           if s.startswith(label + '/'))
+    np.random.shuffle(label_sources)
+    n      = len(label_sources)
+    n_val  = max(1, round(n * 0.10))
+    n_test = max(1, round(n * 0.10))
+    # All 3 speed variants of each source go to the same split
+    val_sources   = label_sources[:n_val]
+    test_sources  = label_sources[n_val:n_val + n_test]
+    train_sources = label_sources[n_val + n_test:]
+\end{lstlisting}
+
+\subsection{ONNX export (\texttt{experiments/bigru/export\_phase1\_onnx.py})}
+
+\begin{lstlisting}[caption={Export trained BiGRU to ONNX for server deployment}]
+# Usage:
+#   py -3.11 experiments/bigru/export_phase1_onnx.py
+#   py -3.11 experiments/bigru/export_phase1_onnx.py --weights bigru_phase1_v2.pt
+
+model = BiGRUClassifier(num_classes=num_classes)
+model.load_state_dict(torch.load(weights_path, map_location='cpu'))
+model.eval()
+
+dummy = torch.zeros(1, 120, 180)   # (batch, frames, features)
+
+torch.onnx.export(
+    model, dummy, str(onnx_path),
+    input_names=['features'],
+    output_names=['logits'],
+    opset_version=17,
+    dynamo=False,                  # use TorchScript exporter for compatibility
+)
+\end{lstlisting}
+
+\subsection{Button-trigger demo: JavaScript feature extraction
+            (\texttt{codedemo/web/demo-tsl/feature\_180.js})}
+
+\begin{lstlisting}[language=Java, caption={180-dim feature extraction in browser
+  (must match Python extractor exactly)}]
+const BODY_IDX = [11, 12, 13, 14, 15, 16, 23, 24];
+const FACE_IDX = [
+    70,63,105,66,107,55,65,52,53,46,
+    300,293,334,296,336,285,295,282,283,276,
+    61,185,40,39,37,0,267,269,270,409,
+    291,375,321,405,314,17,84,181,91,146,
+];
+
+export function extractFeatures180(result) {
+    const pose = result.poseLandmarks?.[0];
+    if (!pose) return null;
+    const ls = pose[11], rs = pose[12];
+    const ox = (ls.x + rs.x) / 2, oy = (ls.y + rs.y) / 2;
+    const scale = Math.hypot(ls.x - rs.x, ls.y - rs.y);
+    if (scale < 1e-6) return null;
+
+    const norm = (lms, idx) => idx.flatMap(i =>
+        [(lms[i].x - ox) / scale, (lms[i].y - oy) / scale]);
+
+    const lh = result.leftHandLandmarks?.[0]  ?? new Array(21).fill({x:0,y:0});
+    const rh = result.rightHandLandmarks?.[0] ?? new Array(21).fill({x:0,y:0});
+    const HAND_IDX = Array.from({length: 21}, (_, i) => i);
+    const data = [
+        ...norm(lh, HAND_IDX),           // 42
+        ...norm(rh, HAND_IDX),           // 42
+        ...norm(pose, BODY_IDX),         // 16
+        ...norm(result.faceLandmarks?.[0] ?? new Array(478).fill({x:0,y:0}),
+                FACE_IDX),              // 80
+    ];
+    return new Float32Array(data);       // 180
+}
+\end{lstlisting}
+
+\end{document}

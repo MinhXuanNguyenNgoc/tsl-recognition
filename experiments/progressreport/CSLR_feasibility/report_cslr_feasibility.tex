@@ -1,0 +1,441 @@
+\documentclass[12pt, a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{parskip}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{mdframed}
+\usepackage{cite}
+
+\definecolor{highlight}{RGB}{255, 243, 205}
+\definecolor{sectionblue}{RGB}{30, 80, 160}
+\definecolor{warnred}{RGB}{200, 50, 50}
+\definecolor{okgreen}{RGB}{34, 120, 60}
+
+\titleformat{\section}{\large\bfseries\color{sectionblue}}{}{0em}{}[\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries}{}{0em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{TSL Recognition Research}
+\lhead{CSLR Feasibility Report}
+\cfoot{\thepage}
+
+\setlist[itemize]{leftmargin=*, topsep=4pt, itemsep=2pt}
+
+\begin{document}
+
+% ── Title ─────────────────────────────────────────────────────────────────────
+\begin{center}
+    {\LARGE \textbf{Feasibility Report}}\\[0.4em]
+    {\large Continuous Sign Language Recognition (CSLR) for Taiwan Sign Language}\\[0.8em]
+    {\normalsize
+        \textbf{Author:} Nguyen Ngoc Minh Xuan\\[0.3em]
+        \textbf{Supervisor:} Sam Tsai\\[0.3em]
+        MiTAC International Corporation · Internship Research\\[0.4em]
+        \today
+    }
+\end{center}
+
+\vspace{1em}
+\hrule
+\vspace{1.5em}
+
+% ── 1. Executive Summary ──────────────────────────────────────────────────────
+\section{Executive Summary}
+
+This report explores a new direction for the Taiwan Sign Language (TSL) recognition project.
+Our initial approach --- training models to recognize individual isolated signs --- produced
+unsatisfactory results: both the BiGRU baseline (66.7\% accuracy) and the SPOTER model with
+transfer learning from American Sign Language (61.1\% accuracy) failed to reach a level
+suitable for a reliable demo. The root cause is not the choice of model architecture, but
+the lack of training data: only 88 labeled sentence recordings were available.
+
+At the same time, we have access to a largely untapped resource: a government-maintained TSL
+video corpus containing potentially several thousand annotated sentence segments across 342 downloaded videos,
+with word-level timestamps already provided. This report asks a simple question:
+\textbf{can we use this data to train a model that recognizes full sentences directly,
+skipping the ``one word at a time'' approach?}
+
+The technique for doing this is called \textit{Continuous Sign Language Recognition (CSLR)}.
+This report explains what CSLR is, what research evidence exists for its effectiveness,
+what it would take to apply it to our TSL data, and what its realistic limitations are.
+
+\vspace{1em}
+
+% ── 2. Current Situation ──────────────────────────────────────────────────────
+\section{Current Situation}
+
+\subsection{What We Tried and Why It Did Not Work Well}
+
+We trained two models to classify four full TSL sentences (e.g., ``How do I get to Taipei
+101 Station?'') from short video captures recorded via webcam:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+\textbf{Model} & \textbf{Validation Accuracy} & \textbf{Test Accuracy} \\
+\midrule
+BiGRU (trained from scratch) & 94.4\% & 66.7\% \\
+SPOTER (transfer from ASL) & 100.0\% & 61.1\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The high validation accuracy and low test accuracy in both cases point to the same problem:
+\textbf{overfitting caused by insufficient data}. With only 52 training samples across
+4 classes, neither model generalizes well to new signers or new recordings.
+Switching to a more complex architecture (SPOTER with ASL pre-training) did not help ---
+the bottleneck is data quantity, not model design.
+
+\subsection{A More Promising Data Source}
+
+In parallel, we collected data from the Taiwan government's TSL corpus
+(\texttt{tslcorpus.moc.gov.tw}). The key characteristics of this corpus are:
+
+\begin{itemize}
+    \item \textbf{342 videos} downloaded (out of 404 total UUIDs in the corpus list), each
+          containing a signer performing natural, continuous TSL in front of a clean
+          green-screen background
+    \item Each video contains \textbf{multiple annotated sentence segments} --- the exact
+          total has not yet been counted, but conservatively estimated at several thousand
+          sentence-level segments across all 342 videos
+    \item Each segment comes with \textbf{word-level timestamps} (start and end time for
+          each sign), provided automatically by the corpus API
+    \item Video quality is high: consistent frontal camera angle, neutral background,
+          good lighting
+\end{itemize}
+
+So far, we have only used this corpus to collect short clips of \emph{individual target
+words} (e.g., ``GO'', ``SELF'', ``PHONE''). The sentence-level structure --- potentially
+several thousand fully annotated sentences --- has not been used at all.
+
+\vspace{1em}
+
+% ── 3. What is CSLR? ─────────────────────────────────────────────────────────
+\section{What is Continuous Sign Language Recognition (CSLR)?}
+
+\subsection{The Simple Idea}
+
+Our current approach works like this: the model is trained to recognize one complete sign
+phrase (a full sentence) as a single unit. This is like teaching someone to recognize a
+whole poster by memorizing what it looks like --- it works for a small set of fixed phrases,
+but does not generalize.
+
+CSLR works differently. Instead of recognizing a fixed set of phrases, the model reads
+continuous signing the same way a person would read a sentence: it watches the video from
+start to finish and outputs a sequence of words, one by one, in order.
+
+\begin{center}
+\begin{tabular}{p{5cm} p{7cm}}
+\toprule
+\textbf{Current approach} & \textbf{CSLR} \\
+\midrule
+Input: full signing video \newline
+Output: one label (``Sentence A'' or ``Sentence B'') &
+Input: full signing video \newline
+Output: word sequence (``I \textrightarrow{} GO \textrightarrow{} TAIPEI 101'') \\
+\midrule
+Works for a fixed, closed vocabulary of full phrases &
+Can generalize to new sentence combinations using known words \\
+\midrule
+Fails if the phrase is not in training data &
+Can handle novel sentences using known vocabulary \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{How Does It Work?}
+
+The key technology enabling CSLR is called \textbf{CTC (Connectionist Temporal
+Classification)} \cite{graves2006ctc}. In simple terms:
+
+\begin{itemize}
+    \item The model watches the signing video frame by frame
+    \item At each moment, it predicts which word (or silence) is happening
+    \item CTC automatically learns \emph{when} each word occurs --- the model does not
+          need to be told ``word X starts at second 2.3 and ends at second 3.1''
+    \item The final output is a cleaned-up sequence: ``I --- GO --- TAIPEI 101''
+\end{itemize}
+
+This is the same approach used in speech recognition (e.g., voice assistants that
+transcribe continuous speech without needing pauses between words).
+
+\vspace{1em}
+
+% ── 4. Evidence from Existing Research ───────────────────────────────────────
+\section{Evidence from Existing Research}
+
+\subsection{Where CSLR Has Been Proven to Work}
+
+The strongest evidence for CSLR comes from German Sign Language (DGS) research using the
+\textbf{PHOENIX-Weather 2014} dataset \cite{forster2014phoenix}: 8{,}257 annotated
+sentences of a TV weather forecaster signing, collected over several years.
+State-of-the-art CSLR models on this dataset achieve Word Error Rates (WER) of around
+18--20\%, meaning roughly 80--82\% of words in a sentence are recognized correctly.
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+\textbf{Model} & \textbf{Dataset Size} & \textbf{Best WER} \\
+\midrule
+CorrNet \cite{hu2023corrnet} & 8,257 sentences & 18.8\% \\
+TwoStream-SLR \cite{chen2022twostream} & 8,257 sentences & 17.6\% \\
+C2SLR \cite{zuo2022c2slr} & 8,257 sentences & 20.5\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{What About ASL?}
+
+ASL sentence-level recognition is less studied than German SLR. The most relevant dataset
+is \textbf{How2Sign} \cite{duarte2021how2sign}: approximately 35{,}000 ASL sentences
+recorded in a studio setting. However, strong CSLR baselines on How2Sign are still
+emerging, and publicly available pretrained models for ASL CSLR are limited.
+
+\textbf{Key takeaway:} CSLR is a proven technique, but most of the strong, well-supported
+implementations are built on German SLR data. ASL and TSL CSLR remain open research areas
+with fewer ready-made tools available.
+
+\vspace{1em}
+
+% ── 5. Transfer Learning: Leveraging Pretrained CSLR Models ──────────────────
+\section{Transfer Learning: Leveraging Open-Source Pretrained CSLR Models}
+
+\subsection{The Opportunity}
+
+Transfer learning --- starting from a model pre-trained on a large dataset, then adapting
+it to a smaller target dataset --- is a well-established strategy for reducing the amount
+of labeled data required in a new domain \cite{hu2023corrnet, chen2022twostream}. A model
+pre-trained on a large SLR corpus learns general visual representations of signing: how
+hands move, the rhythm of gestures, the relationship between hand shape and body position.
+These are not ASL- or German-specific patterns; they reflect universal properties of signed
+communication that transfer across sign languages.
+
+Our SPOTER experiment \cite{bohacek2022spoter} illustrated the limits of transfer learning
+when data is insufficient. With only 52 training samples, fine-tuning an ASL-pretrained
+isolated-sign classifier on TSL sentence classification yielded 61.1\% test accuracy ---
+below the 66.7\% achieved by BiGRU trained from scratch. The failure stemmed from two
+compounding problems: (1) a task mismatch between the pre-training objective (single-word
+ASL recognition) and the fine-tuning objective (full-sentence TSL classification), and
+(2) too few samples to adapt the model without severe overfitting. In the CSLR setting,
+both problems are resolved: the pre-training and fine-tuning tasks are both sequence-level
+continuous recognition, and the TSL corpus provides substantially more training data.
+
+\subsection{What Is Available}
+
+\begin{center}
+\begin{tabular}{p{5.5cm} p{2.5cm} p{4.5cm}}
+\toprule
+\textbf{Model / Resource} & \textbf{Language} & \textbf{Availability} \\
+\midrule
+CorrNet \cite{hu2023corrnet}, pre-trained on PHOENIX-2014 & German (DGS) & Pretrained weights publicly released \\
+\midrule
+C2SLR \cite{zuo2022c2slr}, pre-trained on PHOENIX-2014 & German (DGS) & Code public; pretrained weights not confirmed \\
+\midrule
+How2Sign \cite{duarte2021how2sign} & ASL & Dataset available; no pretrained CSLR models released \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Realistic Expectation}
+
+Transferring a German SLR CSLR model to TSL is \textbf{linguistically distant} but
+\textbf{visually reasonable}. The visual backbone (which captures hand shapes and motion)
+transfers well; the language-specific temporal patterns do not. A practical strategy would be:
+
+\begin{enumerate}
+    \item Use a pretrained visual feature extractor from German or ASL CSLR
+    \item Replace the output layer and sequence decoder
+    \item Fine-tune on the TSL corpus sentence segments (several thousand; exact count pending full scan)
+\end{enumerate}
+
+This strategy assumes a video-based backbone (as used by CorrNet and C2SLR). However,
+video-based inference requires GPU hardware and is not compatible with offline edge
+deployment. A skeleton-based alternative (using only MediaPipe landmarks as input) is
+edge-compatible, but lacks publicly available pretrained CSLR weights, which removes the
+transfer learning benefit. This tradeoff is a critical open constraint for the project
+and is discussed further in Section~7.
+
+\vspace{1em}
+
+% ── 6. Feasibility for TSL ───────────────────────────────────────────────────
+\section{Feasibility Analysis for TSL}
+
+\subsection{What We Already Have}
+
+\begin{itemize}
+    \item \textbf{342 raw video files} downloaded (out of 404 UUIDs), stored locally
+    \item \textbf{Potentially several thousand sentence-level segments} with word-level
+          timestamps from the corpus API (start and end time of each word already
+          annotated); exact count pending a full scan of all 342 videos
+    \item \textbf{Video processing pipeline} (PyAV) already working, tested for cutting
+          clips by timestamp
+    \item \textbf{MediaPipe skeleton extraction code} already implemented and tested
+    \item \textbf{Cloud training environment} (Google Colab T4 GPU) available
+    \item \textbf{Reference vocabulary} from the corpus: all unique Chinese words
+          appearing across 342 videos can be extracted automatically from the API response
+\end{itemize}
+
+\subsection{What We Are Missing}
+
+\begin{itemize}
+    \item \textbf{Sentence-level video clips}: we need to cut whole sentence segments
+          (from T1 of the first word to T2 of the last word), not individual word clips.
+          The cutting script already exists but was used for word-level clips; it would need
+          to be extended.
+    \item \textbf{Full vocabulary mapping}: all unique words across the full sentence corpus
+          need to be indexed (not just the 11 target words). This is automated from the API
+          data but introduces a much larger label space.
+    \item \textbf{CTC-based training pipeline}: the BiGRU and SPOTER pipelines are
+          \emph{classification} models (one label per clip). CSLR requires a fundamentally
+          different setup: sequence-to-sequence with CTC loss. This is new code.
+    \item \textbf{Evaluation metric}: accuracy is no longer the right metric. CSLR is
+          evaluated using \textbf{Word Error Rate (WER)} --- the percentage of words
+          in the output that are wrong, missing, or extra.
+    \item \textbf{A pretrained CSLR backbone}: for transfer learning, a suitable
+          pretrained model needs to be identified, downloaded, and adapted. No
+          off-the-shelf TSL CSLR model exists.
+\end{itemize}
+
+\subsection{Effort Required}
+
+\begin{center}
+\begin{tabular}{p{5cm} p{2.5cm} p{5cm}}
+\toprule
+\textbf{Task} & \textbf{Estimated Time} & \textbf{Notes} \\
+\midrule
+Re-cut videos at sentence level \& build vocabulary & 1--2 days &
+Script extension; automation from API data \\
+\midrule
+Implement CTC training pipeline & 3--5 days &
+New architecture; most complex task \\
+\midrule
+Select and adapt pretrained backbone & 2--3 days &
+Research + integration \\
+\midrule
+Training, evaluation, reporting & 2--3 days &
+Colab T4; multiple runs \\
+\midrule
+\textbf{Total estimate} & \textbf{8--13 days} & Assumes one person, part-time \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Gap Analysis Summary}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{X l l}
+\toprule
+\textbf{Component} & \textbf{Status} & \textbf{Gap} \\
+\midrule
+Raw video data (342 videos downloaded, 404 in list) & \textcolor{okgreen}{\textbf{Have}} & None \\
+Sentence-level annotation (API) & \textcolor{okgreen}{\textbf{Have}} & Minor scripting \\
+Video cutting pipeline & \textcolor{okgreen}{\textbf{Have}} & Needs extension \\
+Skeleton extraction (MediaPipe) & \textcolor{okgreen}{\textbf{Have}} & None \\
+Cloud training environment & \textcolor{okgreen}{\textbf{Have}} & None \\
+\midrule
+Sentence-level video clips & \textcolor{warnred}{\textbf{Missing}} & 1--2 days \\
+Full vocabulary index & \textcolor{warnred}{\textbf{Missing}} & Automated \\
+CTC training code & \textcolor{warnred}{\textbf{Missing}} & 3--5 days \\
+Pretrained CSLR backbone & \textcolor{warnred}{\textbf{Missing}} & 2--3 days \\
+WER evaluation pipeline & \textcolor{warnred}{\textbf{Missing}} & 1 day \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\vspace{1em}
+
+% ── 7. Limitations and Risks ─────────────────────────────────────────────────
+\section{Limitations and Risks}
+
+\begin{enumerate}
+
+    \item \textbf{Video-based CSLR conflicts with the edge device deployment goal.}
+    The CSLR models that achieve state-of-the-art results (CorrNet \cite{hu2023corrnet},
+    C2SLR \cite{zuo2022c2slr}) process raw RGB video frames through a CNN backbone
+    (ResNet-class) at every frame. Real-time inference at 25--30 fps requires GPU-class
+    hardware, making deployment on an offline edge kiosk (subway station, bank terminal)
+    impractical without significant hardware cost. The alternative --- skeleton-based CSLR
+    using only MediaPipe landmarks --- is edge-compatible, but no publicly available
+    pretrained weights exist for skeleton CSLR, which eliminates the transfer learning
+    advantage entirely. These two constraints together mean that CSLR in its current
+    form does not simultaneously satisfy the project's three requirements: high accuracy,
+    transfer learning, and offline edge deployment.
+
+    \item \textbf{Dataset size is below the proven threshold.}
+    State-of-the-art CSLR models were trained on 8{,}000+ sentences. Our 342 downloaded
+    videos likely provide several thousand segments --- a meaningful dataset, but the exact
+    sentence count and vocabulary size are not yet confirmed. Results will still be weaker
+    than literature benchmarks, and WER is likely to be high (40--60\% rather than 18--20\%)
+    at this early stage.
+
+    \item \textbf{Vocabulary may be large relative to dataset size.}
+    Several thousand sentences will contain several hundred unique signs. Training a model
+    to distinguish hundreds of signs requires careful vocabulary filtering. Restricting to
+    the most frequent words is a common strategy, but reduces coverage.
+
+
+    \item \textbf{No publicly available TSL CSLR baseline to compare against.}
+    Unlike German SLR (which has PHOENIX), there is no established TSL benchmark. This
+    means we cannot easily tell whether our results are ``good'' or ``bad'' in an
+    absolute sense.
+
+    \item \textbf{Implementation complexity is significantly higher.}
+    CTC-based training is more sensitive to hyperparameters and harder to debug than
+    classification training. There is a meaningful risk of spending time on implementation
+    issues rather than research findings.
+
+\end{enumerate}
+
+\vspace{1em}
+
+% ── 8. Comparison Table ───────────────────────────────────────────────────────
+\section{Approach Comparison}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{p{3.5cm} X X}
+\toprule
+ & \textbf{Current: Word-Level Classification} & \textbf{New: CSLR (Sentence-Level)} \\
+\midrule
+\textbf{Output} & One label per clip (``Sentence A'') & Word sequence per video (``I GO TAIPEI'') \\
+\midrule
+\textbf{Training data used} & 88 sentence captures & Several thousand corpus sentence segments (exact count TBD) \\
+\midrule
+\textbf{Test accuracy (today)} & 66.7\% (BiGRU) / 61.1\% (SPOTER) & Not yet trained \\
+\midrule
+\textbf{Vocabulary flexibility} & Fixed 4 phrases only & Any combination of known words \\
+\midrule
+\textbf{Implementation effort} & Done & 8--13 additional days \\
+\midrule
+\textbf{Demo readiness} & Ready now (with button trigger) & Not ready \\
+\midrule
+\textbf{Scalability} & Low --- adding a new sentence requires recording $\sim$50 new captures & Higher --- adding new vocabulary requires corpus clips only \\
+\midrule
+\textbf{Main risk} & Low accuracy due to small dataset & High implementation complexity \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\vspace{1em}
+
+\noindent\textbf{Note on deployment feasibility.} The comparison above evaluates CSLR
+on its technical merits as a recognition approach. However, the video-based CSLR models
+cited in this report require GPU inference and are not compatible with offline edge
+deployment (the target environment for this project). A skeleton-based CSLR pipeline
+would be edge-compatible, but currently has no pretrained weights available for transfer
+learning. Resolving this constraint --- either by accepting a server-side inference model,
+or by developing a skeleton CSLR pipeline trained from scratch on the TSL corpus ---
+is a prerequisite before committing to CSLR as the implementation direction.
+
+\bibliographystyle{ieeetr}
+\bibliography{report_cslr_feasibility}
+
+\end{document}

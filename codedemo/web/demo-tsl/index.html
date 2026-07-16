@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TSL Demo — Phase 1</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0f1117;
+      color: #e8eaf0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+      gap: 16px;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 600;
+      color: #aab8d4;
+      letter-spacing: 0.5px;
+    }
+
+    /* ── Camera area ── */
+    .camera-wrap {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 4px 32px rgba(0,0,0,0.5);
+      width: 640px;
+      max-width: 100%;
+      background: #1a1e2a;
+    }
+
+    video {
+      display: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 4/3;
+    }
+
+    #modelStatus {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-weight: 500;
+    }
+    .model-status.loading {
+      background: #2a2e3a;
+      color: #8899bb;
+    }
+    .model-status.ready {
+      background: #1a3a1a;
+      color: #55cc77;
+    }
+
+    /* ── Status bar ── */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      color: #aab8d4;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      transition: background 0.2s;
+    }
+    .dot-idle     { background: #4a5568; }
+    .dot-recording { background: #e53e3e; animation: pulse 0.8s infinite; }
+    .dot-sending  { background: #ecc94b; animation: pulse 0.8s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.4; }
+    }
+
+    /* ── Sign button ── */
+    #signBtn {
+      width: 200px;
+      height: 60px;
+      border-radius: 30px;
+      border: none;
+      background: #2563eb;
+      color: #fff;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+      box-shadow: 0 4px 16px rgba(37,99,235,0.35);
+    }
+
+    #signBtn:hover:not(:disabled) {
+      background: #1d4ed8;
+    }
+
+    #signBtn.active {
+      background: #dc2626;
+      transform: scale(0.97);
+      box-shadow: 0 2px 8px rgba(220,38,38,0.45);
+    }
+
+    #signBtn:disabled {
+      background: #374151;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* ── Result area ── */
+    .result-box {
+      background: #1a1e2a;
+      border: 1px solid #2a3048;
+      border-radius: 12px;
+      padding: 24px 40px;
+      text-align: center;
+      min-width: 320px;
+      min-height: 90px;
+    }
+
+    #resultWord {
+      font-size: 36px;
+      font-weight: 800;
+      color: #60a5fa;
+      letter-spacing: 2px;
+      line-height: 1.2;
+    }
+
+    #resultConf {
+      font-size: 14px;
+      color: #6b7db8;
+      margin-top: 6px;
+    }
+
+    /* ── Hint ── */
+    .hint {
+      font-size: 12px;
+      color: #4a5568;
+    }
+  </style>
+</head>
+<body>
+  <h1>Taiwan Sign Language — Phase 1 Demo</h1>
+
+  <div class="camera-wrap">
+    <video id="video" playsinline></video>
+    <canvas id="canvas"></canvas>
+    <div id="modelStatus" class="model-status loading">Loading model…</div>
+  </div>
+
+  <div class="status-bar">
+    <div id="statusDot" class="dot dot-idle"></div>
+    <span id="statusText">Initializing…</span>
+  </div>
+
+  <button id="signBtn">HOLD TO SIGN</button>
+
+  <div class="result-box">
+    <div id="resultWord">—</div>
+    <div id="resultConf"></div>
+  </div>
+
+  <p class="hint">Hold button (or press SPACE) while signing, release when done.</p>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,982 @@
+/* ================================================================ */
+/* styles_asl_ext.css — ASL POC + Fingerspelling module styles     */
+/* Loaded AFTER styles.css in index.html so these can override.    */
+/* Safe to remove this entire file to disable ASL/FP visuals.     */
+/* All class prefixes used here: asl- fp- hint- mode-banner alpha-  */
+/*                               spell- chip panel--dimmed         */
+/*                               main-grid                          */
+/* ================================================================ */
+
+
+
+/* ============================================================ */
+/* ASL Top-K panel (POC step 4 — 209sontung 250-class model)   */
+/* ============================================================ */
+.asl-panel {
+  margin-top: 10px;
+  padding: 10px 14px;
+  background: linear-gradient(135deg, #14213d 0%, #1f3a68 100%);
+  border-radius: 12px;
+  color: #fff;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+.asl-panel__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.asl-panel__label {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0;
+}
+.asl-panel__sublabel {
+  font-size: 11px;
+  opacity: 0.7;
+  margin: 0;
+  letter-spacing: 0.04em;
+}
+.asl-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.asl-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 16px;
+  transition: background 0.15s, transform 0.15s;
+}
+.asl-list li.asl-rank-1 {
+  background: rgba(255, 215, 0, 0.18);
+  border-left: 4px solid #ffd700;
+  font-size: 18px;
+  font-weight: 600;
+  padding: 6px 12px;
+}
+.asl-prev {
+  display: inline-block;
+  padding: 1px 8px;
+  margin-right: 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.10);
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+}
+.asl-arrow {
+  margin: 0 4px 0 0;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 14px;
+  vertical-align: middle;
+}
+.asl-list li.asl-rank-2 {
+  border-left: 3px solid #c0c0c0;
+}
+.asl-list li.asl-rank-3 {
+  border-left: 3px solid #cd7f32;
+}
+.asl-list li.asl-empty,
+.asl-list li.asl-pending {
+  justify-content: center;
+  font-style: italic;
+  opacity: 0.7;
+  background: transparent;
+}
+.asl-label {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.02em;
+}
+.asl-conf {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  opacity: 0.85;
+}
+.asl-panel__meta {
+  margin: 6px 0 0;
+  font-size: 10px;
+  opacity: 0.5;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.asl-list li.asl-empty--debug {
+  font-size: 11px;
+  opacity: 0.45;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-style: normal;
+  padding: 4px 14px;
+}
+
+/* ===== POLISH: confirmed-working words get bright treatment ===== */
+.asl-list li.asl-confirmed.asl-strong {
+  background: linear-gradient(90deg, rgba(70, 220, 120, 0.32) 0%, rgba(70, 220, 120, 0.16) 100%);
+  border-left: 4px solid #46dc78;
+  box-shadow: 0 0 12px rgba(70, 220, 120, 0.25);
+}
+.asl-list li.asl-confirmed.asl-tentative {
+  background: rgba(70, 220, 120, 0.10);
+  border-left: 3px dashed #46dc78;
+}
+.asl-list li.asl-whitelist.asl-tentative {
+  background: rgba(255, 255, 255, 0.05);
+  border-left: 2px dashed rgba(255, 255, 255, 0.35);
+  opacity: 0.78;
+}
+
+/* tentative tag (small pill next to confidence %) */
+.asl-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  vertical-align: middle;
+  opacity: 0.7;
+}
+
+/* action-teaching hint items */
+.asl-list li.asl-hint-item {
+  background: rgba(255, 255, 255, 0.06);
+  border-left: 3px solid rgba(255, 215, 0, 0.55);
+  font-size: 14px;
+  justify-content: flex-start;
+  gap: 8px;
+  font-style: normal;
+  opacity: 0.9;
+}
+
+/* =============================================================== */
+/* Fingerspelling panel (POC A-Z)                                  */
+/* =============================================================== */
+.fp-panel {
+  margin-top: 10px;
+  padding: 10px 14px;
+  background: linear-gradient(135deg, #4a1f3d 0%, #6d2d5a 100%);
+  border-radius: 12px;
+  color: #fff;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+.fp-panel__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fp-panel__label {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0;
+}
+/* compact single-line: prev → current */
+.fp-panel--compact .fp-compact-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 8px;
+  border: 1px solid rgba(255, 215, 74, 0.18);
+}
+.fp-prev {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.10);
+  color: rgba(255, 255, 255, 0.62);
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 1.4em;
+  text-align: center;
+}
+.fp-arrow {
+  color: rgba(255, 215, 74, 0.55);
+  font-size: 16px;
+  font-weight: 700;
+}
+.fp-panel--compact .fp-current {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 22px;
+  font-weight: 800;
+  min-width: 4ch;
+  text-align: center;
+  color: #ffd24a;
+}
+.fp-panel--compact .fp-controls button {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.fp-panel__sublabel {
+  font-size: 11px;
+  opacity: 0.7;
+  margin: 0;
+  letter-spacing: 0.04em;
+}
+.fp-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+}
+.fp-current-box,
+.fp-buffer-box {
+  background: rgba(255, 255, 255, 0.08);
+  padding: 8px 14px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fp-current-label,
+.fp-buffer-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.55;
+}
+.fp-current {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  min-width: 6ch;
+  text-align: center;
+  transition: color 0.15s, transform 0.15s;
+}
+.fp-current--committed {
+  color: #ffd24a;
+  transform: scale(1.08);
+  text-shadow: 0 0 12px rgba(255, 210, 74, 0.45);
+}
+.fp-buffer {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 22px;
+  letter-spacing: 0.12em;
+  font-weight: 600;
+  word-break: break-all;
+}
+.fp-controls {
+  display: flex;
+  gap: 6px;
+}
+.fp-controls button {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.fp-controls button:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* =============================================================== */
+/* 2-column main grid: camera left, prominent right                */
+/* =============================================================== */
+.main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(380px, 0.9fr);
+  gap: 16px;
+  align-items: start;
+}
+.main-grid__left,
+.main-grid__right {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+@media (max-width: 980px) {
+  .main-grid { grid-template-columns: 1fr; }
+}
+
+/* Keep stage at native 16:9 aspect ratio + cover behaviour (no overrides) */
+.main-grid__left .stage-card {
+  max-height: 540px;
+}
+
+/* ============= Prominent fingerspelling word display ============= */
+.fp-panel--prominent {
+  margin-top: 0;
+  padding: 16px 20px 18px;
+}
+.fp-panel--prominent .fp-panel__header {
+  margin-bottom: 8px;
+}
+.fp-big-display {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.32);
+  border-radius: 12px;
+  min-height: 110px;
+  padding: 18px 14px;
+  margin: 8px 0 14px;
+  border: 1px solid rgba(255, 215, 74, 0.15);
+}
+.fp-big-buffer {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: clamp(36px, 5.5vw, 64px);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  line-height: 1.1;
+  color: #ffd24a;
+  text-shadow: 0 0 16px rgba(255, 210, 74, 0.3);
+  word-break: break-all;
+  text-align: center;
+  min-height: 1.1em;
+}
+.fp-big-buffer:empty::before {
+  content: "·";
+  opacity: 0.3;
+}
+.fp-current-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 8px 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.fp-current-row .fp-current {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+/* ============= Hint card ============= */
+.hint-card {
+  padding: 14px 18px;
+  background: linear-gradient(135deg, rgba(255, 215, 74, 0.10) 0%, rgba(255, 100, 200, 0.08) 100%);
+  border-radius: 12px;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.hint-card__header {
+  margin-bottom: 8px;
+}
+.hint-card__label {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0;
+  opacity: 0.9;
+}
+.hint-card__list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+.hint-card__list li {
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 6px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.hint-emoji {
+  font-size: 18px;
+  width: 24px;
+  text-align: center;
+}
+
+/* =============================================================== */
+/* Hint card with animated emoji tiles (Phase 1 — pure CSS)        */
+/* =============================================================== */
+.hint-card__sublabel {
+  margin: 4px 0 0;
+  font-size: 11px;
+  opacity: 0.6;
+  letter-spacing: 0.04em;
+}
+.hint-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+}
+.hint-tile {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 12px 6px 10px;
+  text-align: center;
+  transition: transform 0.18s, background 0.18s;
+}
+.hint-tile:hover {
+  background: rgba(255, 255, 255, 0.12);
+  transform: translateY(-2px);
+}
+.hint-emoji-big {
+  font-size: 48px;
+  line-height: 1;
+  display: inline-block;
+  transform-origin: center bottom;
+  margin-bottom: 6px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+}
+.hint-tile__label {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #ffd24a;
+  margin-bottom: 4px;
+}
+.hint-tile__desc {
+  font-size: 11px;
+  opacity: 0.7;
+  line-height: 1.3;
+}
+
+/* Animations — each loops indefinitely, paused on hover so user can study */
+.hint-anim--wave         { animation: anim-wave 0.9s ease-in-out infinite alternate; }
+.hint-anim--slow-wave    { animation: anim-wave 1.6s ease-in-out infinite alternate; }
+.hint-anim--nod          { animation: anim-nod 0.7s ease-in-out infinite alternate; }
+.hint-anim--drink        { animation: anim-drink 1.4s ease-in-out infinite; }
+.hint-anim--listen       { animation: anim-listen 1.8s ease-in-out infinite; }
+.hint-anim--spell        { animation: anim-spell 1.4s steps(3, end) infinite; }
+.composed-panel {
+  padding: 18px 22px;
+  margin-bottom: 14px;
+  border: 1px solid rgba(255, 207, 90, 0.55);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(255,207,90,0.10), rgba(25,198,167,0.10));
+}
+.composed-panel__header {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin: 0 0 8px;
+}
+.composed-panel__label {
+  margin: 0; color: #ffcf5a; font-size: 0.82rem; font-weight: 900;
+  letter-spacing: 0.12em; text-transform: uppercase;
+}
+.composed-panel__clear, .composed-panel__controls button {
+  padding: 6px 14px; border-radius: 999px;
+  background: rgba(255,255,255,0.14); color: var(--text);
+  font-size: 0.78rem; font-weight: 800; cursor: pointer; border: 0;
+}
+.composed-panel__controls {
+  display: flex; gap: 6px;
+}
+.composed-panel__controls button:hover { background: rgba(255,255,255,0.24); }
+.composed-panel__text {
+  margin: 4px 0 6px; color: var(--text);
+  font-size: clamp(1.6rem, 3.4vw, 2.6rem); font-weight: 900;
+  line-height: 1.2; word-break: break-word; min-height: 1.4em;
+}
+.composed-panel__sublabel {
+  margin: 0; color: var(--muted); font-size: 0.78rem; font-weight: 700;
+}
+
+.hint-anim--shake        { animation: anim-shake 0.6s ease-in-out infinite; }
+.hint-anim--wiggle       { animation: anim-wiggle 0.32s ease-in-out infinite; }
+.hint-anim--shhh         { animation: anim-shhh 1.2s ease-in-out infinite; }
+.hint-tile:hover .hint-emoji-big { animation-play-state: paused; }
+
+@keyframes anim-wave {
+  from { transform: rotate(-18deg) translateY(0); }
+  to   { transform: rotate(18deg) translateY(-4px); }
+}
+@keyframes anim-nod {
+  from { transform: translateY(-4px) rotate(-4deg); }
+  to   { transform: translateY(4px) rotate(4deg); }
+}
+@keyframes anim-drink {
+  0%   { transform: translateY(8px) scale(1) rotate(0deg); }
+  40%  { transform: translateY(-6px) scale(1.08) rotate(-15deg); }
+  60%  { transform: translateY(-6px) scale(1.08) rotate(-15deg); }
+  100% { transform: translateY(8px) scale(1) rotate(0deg); }
+}
+@keyframes anim-listen {
+  0%   { transform: translateX(0) scale(1); }
+  40%  { transform: translateX(-6px) scale(1.1) rotate(-8deg); }
+  60%  { transform: translateX(-6px) scale(1.1) rotate(-8deg); }
+  100% { transform: translateX(0) scale(1); }
+}
+@keyframes anim-spell {
+  0%   { transform: scale(0.95); opacity: 0.7; }
+  33%  { transform: scale(1.1);  opacity: 1.0; }
+  66%  { transform: scale(0.95); opacity: 0.7; }
+  100% { transform: scale(1.0);  opacity: 0.9; }
+}
+@keyframes anim-shake {
+  0%   { transform: translateX(-6px) rotate(-8deg); }
+  50%  { transform: translateX(6px)  rotate(8deg);  }
+  100% { transform: translateX(-6px) rotate(-8deg); }
+}
+@keyframes anim-wiggle {
+  0%   { transform: translateX(-3px) rotate(-12deg); }
+  50%  { transform: translateX(3px)  rotate(12deg);  }
+  100% { transform: translateX(-3px) rotate(-12deg); }
+}
+@keyframes anim-shhh {
+  0%   { transform: scale(1)    rotate(0deg);  filter: none; }
+  50%  { transform: scale(1.18) rotate(-4deg); filter: drop-shadow(0 0 8px rgba(255, 207, 90, 0.45)); }
+  100% { transform: scale(1)    rotate(0deg);  filter: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hint-emoji-big { animation: none !important; }
+}
+
+/* =============================================================== */
+/* Active focus: dim non-active panels, spotlight only one tile    */
+/* =============================================================== */
+.panel--dimmed {
+  opacity: 0.42;
+  transition: opacity 0.4s ease;
+  filter: saturate(0.4);
+}
+
+/* By default, emoji tiles are DIM + STATIC. Only spotlighted tile animates. */
+.hint-tile {
+  opacity: 0.42;
+  transition: opacity 0.5s ease, transform 0.3s ease, background 0.3s ease;
+}
+.hint-tile .hint-emoji-big {
+  animation-play-state: paused;
+}
+.hint-tile--spotlight {
+  opacity: 1.0;
+  background: rgba(255, 215, 74, 0.18);
+  border-color: rgba(255, 215, 74, 0.45);
+  transform: translateY(-2px) scale(1.05);
+  box-shadow: 0 4px 14px rgba(255, 215, 74, 0.18);
+}
+.hint-tile--spotlight .hint-emoji-big {
+  animation-play-state: running;
+}
+
+/* =============================================================== */
+/* Demo mode switching (WORD ↔ SPELL)                              */
+/* =============================================================== */
+
+/* Mode banner */
+.mode-banner {
+  background: linear-gradient(135deg, rgba(70, 220, 120, 0.18), rgba(255, 215, 74, 0.12));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.mode-banner__label {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.mode-banner__hint {
+  flex: 1;
+  font-size: 12px;
+  opacity: 0.75;
+  text-align: center;
+}
+.mode-banner__btn {
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.mode-banner__btn:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+body[data-demo-mode="word"] .mode-banner__mode-word { display: flex; align-items: center; gap: 10px; flex: 1; }
+body[data-demo-mode="word"] .mode-banner__mode-spell { display: none; }
+body[data-demo-mode="spell"] .mode-banner__mode-word { display: none; }
+body[data-demo-mode="spell"] .mode-banner__mode-spell { display: flex; align-items: center; gap: 10px; flex: 1; }
+
+/* Panel visibility by mode */
+body[data-demo-mode="word"] #fpPanel { display: none; }
+body[data-demo-mode="spell"] #aslPanel { display: none; }
+
+/* Hint tiles visibility by mode */
+body[data-demo-mode="word"] .hint-tile[data-gesture="spell"] { display: none; }
+body[data-demo-mode="spell"] .hint-tile[data-gesture="hello"],
+body[data-demo-mode="spell"] .hint-tile[data-gesture="yes"],
+body[data-demo-mode="spell"] .hint-tile[data-gesture="drink"],
+body[data-demo-mode="spell"] .hint-tile[data-gesture="listen"] {
+  display: none;
+}
+/* In spell mode: spell tile bigger + BYE tile shown smaller as "back" reminder */
+body[data-demo-mode="spell"] .hint-grid {
+  grid-template-columns: 2fr 1fr;
+}
+body[data-demo-mode="spell"] .hint-tile[data-gesture="spell"] .hint-emoji-big {
+  font-size: 72px;
+}
+body[data-demo-mode="spell"] .hint-tile[data-gesture="bye"]::after {
+  content: "← back to words";
+  display: block;
+  font-size: 10px;
+  opacity: 0.6;
+  margin-top: 4px;
+}
+
+/* =============================================================== */
+/* Clean mode separation: hint cards swap fully by mode            */
+/* =============================================================== */
+body[data-demo-mode="word"] .hint-card--spell { display: none; }
+body[data-demo-mode="spell"] .hint-card--word { display: none; }
+
+/* Make BACK gesture obvious in SPELL mode: emphasize the BYE button */
+body[data-demo-mode="spell"] .mode-banner__mode-spell .mode-banner__btn {
+  font-size: 14px;
+  padding: 10px 18px;
+  background: rgba(255, 215, 74, 0.32);
+  border: 2px solid rgba(255, 215, 74, 0.6);
+  animation: switch-back-pulse 2s ease-in-out infinite;
+}
+@keyframes switch-back-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 215, 74, 0); }
+  50%      { box-shadow: 0 0 0 6px rgba(255, 215, 74, 0.18); }
+}
+
+/* =============================================================== */
+/* SPELL mode: alphabet reference + sample word prompts            */
+/* =============================================================== */
+.spell-samples {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 14px;
+}
+.spell-sample {
+  display: grid;
+  grid-template-columns: 60px 1fr;
+  align-items: center;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+}
+.spell-sample__label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.6;
+}
+.spell-sample__word {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 20px;
+  font-weight: 700;
+  color: #ffd24a;
+  letter-spacing: 0.18em;
+}
+.alphabet-strip {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
+  margin-top: 10px;
+}
+.alphabet-strip span {
+  text-align: center;
+  padding: 8px 4px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 6px;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0;
+  transition: background 0.15s, transform 0.15s;
+}
+.alphabet-strip span.alpha-active {
+  background: rgba(255, 215, 74, 0.32);
+  color: #ffd24a;
+  transform: scale(1.15);
+  box-shadow: 0 0 8px rgba(255, 215, 74, 0.4);
+}
+.alphabet-strip span.alpha-skip {
+  opacity: 0.35;
+  text-decoration: line-through;
+}
+.alphabet-strip__note {
+  font-size: 10px;
+  opacity: 0.5;
+  text-align: center;
+  margin: 8px 0 0;
+}
+
+/* =============================================================== */
+/* ASL Alphabet hand-shape reference chart (public domain SVG)     */
+/* =============================================================== */
+.alpha-chart {
+  margin-top: 14px;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.alpha-chart__label {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.8;
+  letter-spacing: 0.04em;
+}
+.alpha-chart__img-wrap {
+  background: #ffffff;
+  border-radius: 6px;
+  padding: 6px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  max-height: 360px;
+  overflow: hidden;
+}
+.alpha-chart__img {
+  width: 100%;
+  height: auto;
+  max-height: 340px;
+  object-fit: contain;
+}
+.alpha-chart__credit {
+  margin: 6px 0 0;
+  font-size: 9px;
+  opacity: 0.45;
+  text-align: right;
+}
+
+/* Override: make alphabet chart prominent (text strip removed) */
+.alpha-chart {
+  margin-top: 14px;
+  padding: 14px;
+}
+.alpha-chart__label {
+  margin: 0 0 10px;
+  font-size: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.alpha-chart__note {
+  font-size: 10px;
+  opacity: 0.5;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.alpha-chart__img-wrap {
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 10px;
+  max-height: 720px;     /* was 360, doubled */
+  display: flex;
+  justify-content: center;
+}
+.alpha-chart__img {
+  width: 100%;
+  height: auto;
+  max-height: 700px;     /* was 340, doubled */
+  object-fit: contain;
+}
+
+/* =============================================================== */
+/* Spell sample chips (per-letter blocks for TAIPEI etc.)          */
+/* =============================================================== */
+.spell-sample {
+  grid-template-columns: 70px 1fr;
+}
+.spell-sample__chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.chip {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 36px;
+  height: 44px;
+  padding: 0 6px;
+  background: linear-gradient(135deg, #ffd24a 0%, #ffb800 100%);
+  color: #1a0e00;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  border-radius: 6px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), inset 0 -2px 0 rgba(0, 0, 0, 0.1);
+}
+.chip--digit {
+  background: linear-gradient(135deg, #5ec3ff 0%, #2e8ddc 100%);
+  color: #001b30;
+}
+.chip--space {
+  min-width: 18px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.3);
+  box-shadow: none;
+  font-size: 16px;
+  font-weight: 400;
+}
+.chip--sep {
+  min-width: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.35);
+  box-shadow: none;
+  padding: 0 2px;
+}
+
+/* Idle placeholder inside ASL panel — minimal, points down to hint card */
+.asl-list li.asl-empty--idle {
+  padding: 16px 14px;
+  text-align: center;
+  font-style: normal;
+  font-size: 14px;
+  opacity: 0.55;
+  background: transparent;
+}
+
+/* Stabilize ASL panel height so hint card below doesn't jump */
+.asl-panel {
+  min-height: 140px;
+  display: flex;
+  flex-direction: column;
+}
+.asl-list {
+  flex: 1;
+  min-height: 60px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+/* Solo spell sample (no label column) — center chips */
+.spell-sample--solo {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  padding: 14px 12px;
+}
+.spell-sample--solo .spell-sample__chips {
+  gap: 6px;
+}
+.spell-sample--solo .chip {
+  min-width: 44px;
+  height: 52px;
+  font-size: 26px;
+}
+
+/* Image-style spell sample (replaces chip row) */
+.spell-sample--image {
+  grid-template-columns: 1fr;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 10px 12px;
+}
+.spell-sample__img {
+  width: 100%;
+  height: auto;
+  max-height: 220px;
+  object-fit: contain;
+  display: block;
+  border-radius: 8px;
+}
+
+/* =============================================================== */
+/* Digit-insert row (workaround: 1 looks like D to model)          */
+/* =============================================================== */
+.fp-digit-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  background: rgba(255, 100, 100, 0.08);
+  border: 1px dashed rgba(255, 100, 100, 0.25);
+  border-radius: 8px;
+}
+.fp-digit-label {
+  font-size: 10px;
+  opacity: 0.72;
+  margin-right: 4px;
+  letter-spacing: 0.04em;
+  flex-basis: 100%;
+}
+.fp-digit {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 14px;
+  font-weight: 700;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #5ec3ff 0%, #2e8ddc 100%);
+  color: #001b30;
+  border: 0;
+  cursor: pointer;
+  transition: transform 0.1s, background 0.1s;
+}
+.fp-digit:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.15);
+}
+.fp-digit:active {
+  transform: translateY(0);
+}
+.fp-digit--space {
+  background: linear-gradient(135deg, #888 0%, #555 100%);
+  color: #fff;
+  min-width: 40px;
+}
+
+/* Disambiguation badge when D→1, Y→6, etc. */
+.fp-disambig-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 7px;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(94, 195, 255, 0.22);
+  color: #5ec3ff;
+  border: 1px solid rgba(94, 195, 255, 0.4);
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
+/* Letter fallback button (P — model can't reliably tell from K) */
+.fp-controls .fp-letter-fallback {
+  background: linear-gradient(135deg, #ffd24a 0%, #ffb800 100%);
+  color: #1a0e00;
+  font-family: ui-monospace, monospace;
+  font-weight: 800;
+}

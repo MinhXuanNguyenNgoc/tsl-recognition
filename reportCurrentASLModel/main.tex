@@ -1,0 +1,806 @@
+\documentclass[12pt, a4paper]{article}
+
+% ── Packages ──────────────────────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{hyperref}
+\usepackage{booktabs}       % professional tables
+\usepackage{tabularx}       % auto-width tables
+\usepackage{longtable}      % multi-page tables
+\usepackage{float}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{parskip}        % spacing between paragraphs
+\usepackage{cite}
+\usepackage{colortbl}
+\arrayrulecolor{gray!40}
+\usepackage{longtable} \usepackage{array} \usepackage{ragged2e} \newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}p{#1}}
+
+% ── Page style ────────────────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{Task 24 — ASL to TSL Transferability}
+\lhead{TEEP Internship Report}
+\rfoot{Page \thepage}
+
+% ── Colors ────────────────────────────────────────────────────────────────────
+\definecolor{todocolor}{RGB}{200, 80, 80}
+\definecolor{donecolor}{RGB}{60, 150, 90}
+\definecolor{inprogresscolor}{RGB}{220, 140, 30}
+
+% ── Custom commands ───────────────────────────────────────────────────────────
+\newcommand{\todo}[1]{\textcolor{todocolor}{[\textbf{TODO}: #1]}}
+\newcommand{\inprogress}[1]{\textcolor{inprogresscolor}{[\textbf{IN PROGRESS}: #1]}}
+\newcommand{\done}[1]{\textcolor{donecolor}{[\textbf{DONE}: #1]}}
+\newcommand{\placeholder}[1]{\textit{\textcolor{gray}{#1}}}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\begin{document}
+
+% ── Title page ────────────────────────────────────────────────────────────────
+\begin{titlepage}
+  \centering
+  \vspace*{2cm}
+  {\Large \textbf{TEEP Internship Research Report} \par}
+  \vspace{0.5cm}
+  {\large MiTAC — Taiwan Sign Language Recognition \par}
+  \vspace{2cm}
+  {\huge \textbf{Task 24: Investigate Whether ASL Models and} \par}
+  \vspace{0.3cm}
+  {\huge \textbf{Training Techniques Can Be Applied to} \par}
+  \vspace{0.3cm}
+  {\huge \textbf{Taiwan Sign Language (TSL)} \par}
+  \vspace{2cm}
+  {\large \textbf{Author:} Minh Xuan \par}
+  \vspace{0.3cm}
+  {\large \textbf{Mentor:} Sam Tsai \par}
+  \vspace{0.3cm}
+  {\large \textbf{Date:} \today \par}
+  \vspace{0.3cm}
+  {\large \textbf{Status:} In Progress \par}
+  \vfill
+  {\small This report is part of ongoing research on MediaPipe Holistic for Taiwan Sign Language Recognition.}
+\end{titlepage}
+
+% ── Table of Contents ─────────────────────────────────────────────────────────
+\tableofcontents
+\newpage
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Introduction}
+% ── Motivation ────────────────────────────────────────────────────────────────
+
+Developing a Taiwan Sign Language (TSL) recognition system from scratch is both
+time-consuming and resource-intensive. This report investigates whether existing
+American Sign Language (ASL) recognition models, pretrained weights, datasets,
+and training techniques can be reused or adapted to accelerate TSL development.
+
+The investigation is motivated by MiTAC's COMPUTEX ASL demo
+(\texttt{github.com/209sontung/sign-language}), which demonstrated a working
+real-time ASL recognition pipeline. The key question is: \textit{how much of
+this pipeline can transfer to TSL with minimal modification?}
+
+\subsection*{Objectives}
+\begin{itemize}
+  \item Identify reusable ASL components for TSL recognition.
+  \item Evaluate transfer learning and related training strategies.
+  \item Recommend a practical development roadmap for a TSL MVP at MiTAC.
+\end{itemize}
+
+
+\newpage
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Review of Existing ASL Research}
+
+\subsection{Commonly Used Model Architectures}
+
+Current ASL recognition systems can be broadly divided into two categories: appearance-based methods and pose-based methods.
+
+Appearance-based methods work directly on raw video frames. A sign video is treated as a sequence of images, and the model learns visual patterns from RGB pixels using deep neural networks. Early approaches commonly combined 2D CNNs with recurrent models such as GRU or LSTM, while more recent systems employ 3D CNN architectures such as I3D that jointly model spatial and temporal information \cite{li2020word}. Because the entire image is processed, appearance-based methods can capture hand shape, facial expression, and contextual visual information. However, they are computationally expensive and generally require large amounts of training data.
+
+Pose-based methods take a different approach. Instead of processing raw images, they first extract body, hand, and facial landmarks using pose estimation frameworks such as OpenPose or MediaPipe. The video is then represented as a sequence of keypoint coordinates, and machine learning models operate directly on these coordinates. This significantly reduces the input dimensionality and makes pose-based systems more suitable for real-time applications and edge devices \cite{li2020word}.
+
+Recent ASL research has extended pose-based approaches in three main directions. Graph Convolutional Networks (GCNs) have been applied to model spatial relationships between body joints \cite{li2020word, tunga2021gcnbert}. Transformer architectures have been introduced to capture long-range temporal dependencies across frames \cite{bohacek2022spoter}. Most recently, self-supervised pretraining methods have been developed that learn sign representations from unlabeled video before fine-tuning on labeled data \cite{hu2021signbert}.
+
+\subsection{State-of-the-Art ASL Recognition Models}
+
+\subsubsection{Pose-TGCN: Graph-Based Pose Modeling}
+
+Li et al. (2020) \cite{li2020word} introduced Pose-TGCN together with the WLASL benchmark. The model first extracts body and hand keypoints using OpenPose and then represents these keypoints as a graph, where joints are treated as nodes and anatomical connections are treated as edges. A Temporal Graph Convolutional Network (TGCN) is then used to model both spatial relationships between joints and temporal motion across frames.
+
+The key idea is that physically related joints should not be treated independently. For example, movements of the wrist and fingers are strongly correlated during signing. By explicitly modeling these relationships, Pose-TGCN improves recognition performance over conventional recurrent approaches.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/pose_tgcn.png}
+\caption{Recognition accuracy of Pose-GRU, Pose-TGCN, VGG-GRU, and I3D across WLASL subsets, adapted from Li et al. (2020).}
+\label{fig:pose_tgcn_results}
+\end{figure}
+
+As shown in Figure~\ref{fig:pose_tgcn_results}, Pose-TGCN consistently outperforms the Pose-GRU baseline across all subsets and all evaluation metrics. However, performance decreases significantly as vocabulary size increases, dropping from 55.43\% top-1 accuracy on WLASL100 to 23.65\% on WLASL2000. This observation suggests that large-vocabulary sign recognition remains challenging for pose-based approaches. Despite the gap in top-1 accuracy, Pose-TGCN narrows the performance difference with I3D at higher K values on larger subsets, indicating that the correct gloss is often ranked among the top predictions even when it is not the highest-confidence prediction.
+
+\subsubsection{SPOTER: Transformer-Based Pose Recognition}
+
+SPOTER (Sign POse-based TransformER) \cite{bohacek2022spoter} replaces graph convolutions with a Transformer architecture. Instead of learning only local joint relationships, SPOTER uses self-attention to capture long-range dependencies across the entire signing sequence.
+
+A key contribution of SPOTER is its signing-space normalization strategy. Landmark coordinates are normalized relative to the signer's body before being fed into the model. This reduces sensitivity to camera distance, body size, and signer position, improving robustness across different recording conditions.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/spoter.png}
+\caption{Performance comparison of SPOTER and representative pose-based sign language recognition models, adapted from Boháček and Hrúz (2022).}
+\label{fig:spoter_results}
+\end{figure}
+
+As shown in Figure~\ref{fig:spoter_results}, SPOTER achieves 63.18\% top-1 accuracy on WLASL100 and also WLASL300, establishing a new state of the art among pose-based models that do not rely on pretrained visual backbones. Appearance-based models such as TK-3D ConvNet (77.55\%) and Fusion-3 (75.67\%) achieve higher accuracy, but they leverage pretrained weights from large-scale action recognition datasets such as Kinetics. In contrast, SPOTER is trained entirely from landmark coordinates. Despite this limitation, SPOTER outperforms previous pose-based approaches and achieves performance close to several appearance-based methods. These results demonstrate that a well-designed landmark representation and normalization strategy can substantially improve pose-based sign language recognition.
+
+\subsubsection{SignBERT: Self-Supervised Pretraining for Sign Language Recognition}
+
+Hu et al. (2021) \cite{hu2021signbert} introduced SignBERT, which applies self-supervised learning to sign language recognition. Inspired by BERT in natural language processing, SignBERT first learns general sign representations from large amounts of unlabeled sign video and is then fine-tuned for downstream recognition tasks.
+
+During pretraining, random portions of hand-pose sequences are masked, and the model learns to reconstruct the missing information from surrounding context. This allows useful motion patterns to be learned without requiring manual annotations.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/signbert.png}
+\caption{Performance of SignBERT under different pretraining settings, adapted from Hu et al. (2021).}
+\label{fig:signbert_results}
+\end{figure}
+
+Using only hand landmarks, SignBERT achieves 76.36\% top-1 accuracy on WLASL100. When combined with full-body pose information, accuracy increases further to 79.07\%, demonstrating the effectiveness of self-supervised pretraining.
+
+Figure~\ref{fig:signbert_results} further shows that recognition performance scales consistently with the amount of pretraining data. Even when only 25\% of the available pretraining data is used, the model performs substantially better than training without pretraining. This suggests that large collections of unlabeled sign videos can provide valuable supervision signals even when manually annotated data is limited.
+
+This observation is particularly relevant to TSL. Large-scale labeled TSL datasets are currently scarce, whereas unlabeled TSL videos may be easier to collect. A SignBERT-style approach may therefore be a promising direction for TSL recognition. By leveraging unlabeled TSL videos during pretraining, the model could learn general signing representations before being fine-tuned on a comparatively small labeled dataset.
+
+\subsubsection{Cross-Model Performance Comparison}
+
+\begin{figure}[H]
+\centering
+
+% cross_model_comparison.png
+\includegraphics[width=0.9\textwidth]{figures/CompareTable.png}
+
+\caption{
+Comparison of representative ASL recognition models on the WLASL benchmark.
+The figure summarizes the progression from recurrent pose-based models
+(Pose-GRU), to graph-based approaches (Pose-TGCN), Transformer-based models
+(SPOTER), and self-supervised pretraining methods (SignBERT).
+}
+
+\label{fig:cross_model_comparison}
+
+\end{figure}
+
+Several trends can be observed figure 4. First, pose-based models have improved substantially over time, increasing from 46.51\% (Pose-GRU) to 79.07\% (SignBERT H+P) on WLASL100. This improvement appears to be driven primarily by advances in model architecture and pretraining strategies rather than by relying solely on computationally expensive RGB-based inputs. Second, all models exhibit a noticeable decrease in accuracy as vocabulary size increases, highlighting the ongoing challenge of large-vocabulary sign language recognition. Third, the strong performance of SignBERT suggests that self-supervised pretraining on unlabeled sign videos can significantly improve recognition accuracy. This observation is particularly relevant to TSL, where large-scale labeled datasets are currently limited, but unlabeled sign videos may be easier to obtain.
+
+These findings motivate the investigation of transfer learning and pretraining strategies for TSL recognition, which will be discussed in the following sections.
+
+\subsection{Benchmark Dataset}
+
+The most widely used benchmark dataset for word-level American Sign Language (ASL) recognition is WLASL (Word-Level American Sign Language) \cite{li2020word}. According to the project authors, WLASL is the largest publicly available video dataset for word-level ASL recognition and contains 2,000 commonly used ASL glosses \cite{wlasl_website}. The dataset was created to facilitate research in sign language understanding and ultimately support communication between Deaf and hearing communities.
+
+WLASL contains 21,083 video samples covering 2,000 ASL glosses performed by 119 different signers \cite{li2020word}. To support evaluation at different vocabulary scales, the dataset is organized into four subsets: WLASL100, WLASL300, WLASL1000, and WLASL2000, corresponding to the 100, 300, 1,000, and 2,000 most frequent glosses, respectively.
+
+A major advantage of WLASL is that it allows researchers to evaluate how recognition performance changes as vocabulary size increases. For this reason, WLASL has become the primary benchmark used by many ASL recognition studies, including Pose-TGCN, SPOTER, and SignBERT reviewed in Section 2.2. Throughout this report, WLASL is used as the main reference benchmark when comparing model performance.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/wlasl_samples.png}
+\caption{Sample frames from the WLASL dataset, illustrating variations in signers, backgrounds, and recording conditions. Figure adapted from Li et al. \cite{li2020word}.}
+\label{fig}
+\end{figure}
+
+\subsection{Evaluation Metrics}
+
+The primary evaluation metric used in the ASL recognition studies reviewed in this report is top-$K$ accuracy. A prediction is considered correct if the ground-truth gloss appears within the model's top $K$ predictions. The most commonly reported metrics are Top-1, Top-5, and Top-10 accuracy.
+
+Top-1 accuracy is the strictest metric and is typically used as the primary benchmark when comparing recognition models. A prediction is counted as correct only if the model's highest-confidence prediction matches the ground-truth gloss. In contrast, Top-5 and Top-10 accuracy are more permissive metrics, allowing the correct gloss to appear among the model's five or ten highest-confidence predictions, respectively.
+
+For example, if the correct gloss is ranked second by a model, the prediction would be counted as incorrect under Top-1 accuracy but correct under Top-5 accuracy. This distinction is particularly useful for large-vocabulary sign language recognition, where multiple signs may have similar visual appearances.
+
+Some studies additionally report per-class accuracy and per-instance accuracy. Per-class accuracy averages performance across gloss categories, while per-instance accuracy averages performance across individual video samples. Since the benchmark results discussed in Section~2.2 are reported using per-instance Top-1 accuracy, that metric is used as the primary basis for comparison throughout this report.
+\newpage
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Differences Between ASL and TSL}
+
+ASL and TSL are both natural sign languages communicated through visual and gestural channels rather than speech. However, like spoken languages, they evolved independently within different communities and therefore possess distinct vocabularies and grammatical structures \cite{tsai2009}. Understanding these linguistic differences is essential for assessing how much knowledge learned from ASL data can be transferred to TSL recognition tasks.
+
+\subsection{Vocabulary}
+
+ASL-LEX 2.0 documents 2,723 ASL signs and serves as one of the largest publicly available lexical resources for ASL research \cite{asllex2}. For TSL, the TSL Online Dictionary (3rd edition, English version 2017) contains approximately 3,500 lexical items, including dialectal and free variations \cite{tsldict2017}.
+
+Although TSL appears slightly larger in terms of documented lexical entries, the two lexicons were developed independently and do not share a standardized one-to-one mapping. Furthermore, TSL belongs to the Japanese Sign Language family rather than the ASL family, reflecting different historical and linguistic origins \cite{tsai2009}. As a result, the vocabularies used in ASL and TSL are largely language-specific.
+
+It should be noted that some signs across different sign languages may exhibit visual similarities due to iconicity, where gestures resemble real-world objects, actions, or spatial relationships. Tai \cite{tai2005} observed that iconic devices are pervasive in TSL and are also found in ASL and other sign languages. However, such similarities do not necessarily imply direct lexical equivalence, and corresponding gloss labels often remain different across languages.
+
+\subsection{Grammar and Sentence Structure}
+Like many natural sign languages, both ASL and TSL possess their own grammatical systems and make extensive use of signing space to convey meaning. Unlike spoken languages that rely heavily on word order alone, sign languages frequently incorporate spatial relationships, facial expressions, eye gaze, and body movements as grammatical markers.
+
+TSL classifies verbs into several categories, including plain verbs, agreement verbs, and spatial verbs, each of which may exhibit different word-order preferences \cite{tai2015}. Studies of TSL also report flexible sentence structures, with SVO, SOV, and OSV patterns occurring in different grammatical contexts.
+
+Despite these variations, both TSL and ASL have been described as topic-prominent languages that commonly employ a Topic--Comment structure \cite{liddell2003}. In this framework, the topic is introduced first, followed by information about that topic. Furthermore, both languages make extensive use of spatial grammar, allowing grammatical relations and semantic information to be expressed through movement, location, and direction within the signing space.
+
+Therefore, while ASL and TSL differ in specific grammatical constructions and lexical realizations, they share several fundamental characteristics of sign language grammar, including topic-prominent organization and the use of spatially encoded information. These similarities suggest that the two languages operate under broadly comparable visual-grammatical principles, even though their detailed linguistic rules are not identical.
+
+\subsection{Hand Shapes}
+
+Handshape is one of the fundamental phonological parameters of sign languages and plays a crucial role in distinguishing lexical items. Previous studies report that TSL employs approximately 62 distinctive handshapes across its lexicon \cite{tai2015}. ASL similarly possesses a rich handshape inventory, with approximately 40--52 handshapes commonly described in the literature, although the exact number varies depending on the classification framework used \cite{ASLcitation}.
+
+While the reported inventories differ in size, both languages rely on the same anatomical capabilities of the human hand. Consequently, many handshapes found in ASL and TSL are expected to overlap or exhibit similar visual characteristics, even when they serve different linguistic functions.
+
+\subsubsection{Published TSL and ASL Handshape Inventories}
+
+Figures \ref{fig:tsl_handshapes} and \ref{fig:asl_handshapes} present representative handshape inventories reported for TSL and ASL in the literature.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.48\textwidth]{figures/tsl_handshapes_1.png}
+\includegraphics[width=0.48\textwidth]{figures/tsl_handshapes_2.png}
+\caption{Representative TSL handshapes adapted from Chang et al. (2005).}
+\label{fig:tsl_handshapes}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.48\textwidth]{figures/asl_handshapes_1.png}
+\includegraphics[width=0.48\textwidth]{figures/asl_handshapes_2.png}
+\caption{Representative ASL handshapes adapted from Tennant and Brown (1998).}
+\label{fig:asl_handshapes}
+\end{figure}
+
+
+\subsubsection{Similarities and Differences in Handshape Usage}
+
+A visual comparison of Figures \ref{fig:tsl_handshapes} and \ref{fig:asl_handshapes} reveals substantial overlap between the two inventories. Common configurations such as closed fists, open palms, pointing gestures, and V-, L-, Y-, and C-like handshapes appear in both languages. These similarities are expected because both sign languages are constrained by the same anatomical structure and range of motion of the human hand.
+
+At the same time, differences can also be observed. TSL contains several language-specific handshape variants and lexicalized forms that are not explicitly represented in the ASL inventory, while ASL includes handshape categories associated with its own phonological classification system. Therefore, although the two languages share many visually similar hand configurations, they do not possess identical handshape inventories.
+
+Overall, ASL and TSL appear to share a substantial portion of their handshape space while differing primarily in the organization, categorization, and linguistic usage of individual handshapes.
+
+\subsection{Facial Expressions and Non-Manual Signals (NMS)}
+
+Both ASL and TSL employ non-manual signals (NMS), including facial expressions, head movements, eye gaze, and mouth movements, as an integral part of sign language communication. Rather than serving solely as emotional cues, these signals often convey grammatical, discourse-related, and lexical information alongside manual signs.
+
+Several core mechanisms appear to be shared between the two languages. In ASL, raised eyebrows are commonly associated with yes/no questions, furrowed eyebrows with WH-questions, and head shaking with negation \cite{lifeprint_nmm}. Similar non-manual markers, including brow raising, brow furrowing, head shaking, and head nodding, have also been documented in TSL \cite{grokipedia_tsl}. These observations suggest that facial expressions and head movements play important linguistic roles in both languages.
+
+At the same time, differences can also be observed. ASL contains a well-documented inventory of mouth morphemes that are associated with specific lexical items and grammatical functions. For example, certain signs require particular mouth configurations as part of their production, even when the manual hand movements are identical \cite{sentence_level_slr}. TSL also utilizes mouth movements and facial expressions, but available descriptions indicate that their usage patterns do not always correspond directly to those found in ASL \cite{grokipedia_tsl}. In addition, TSL has been reported to employ cues such as lip pursing as part of its non-manual signaling system, highlighting further variation between the two languages \cite{grokipedia_tsl}.
+
+Overall, ASL and TSL both rely heavily on facial expressions, head movements, eye gaze, and mouth movements as components of sign production. Although the exact inventories and usage patterns are not identical, non-manual signals constitute an important linguistic layer in both languages alongside manual hand movements.
+
+\subsection{Body Movement and Signing Space}
+Both ASL and TSL use body movement — including torso lean, shoulder shift, and body orientation — as part of their signing system. In TSL, these movements are documented alongside facial expressions and head movements as components of nonmanual marking, serving lexical, syntactic, and discourse functions \cite{lifeprint_nmm}.
+
+However, the extent to which body movement independently contributes to sign recognition accuracy, beyond what is already captured by hand and facial landmarks, remains unclear in the current literature. Most sign language recognition studies focus primarily on hand and facial keypoints, and detailed comparative analysis of body movement between ASL and TSL specifically is limited.
+
+Whether body movement features would meaningfully improve TSL recognition performance — and whether patterns learned from ASL body movement would transfer to TSL — is an empirical question that would require direct experimentation to answer.
+
+% ── Comparison table ──────────────────────────────────────────────────────────
+\subsection{ASL vs TSL Comparison Table}
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.2cm} | >{\raggedright\arraybackslash}p{3.8cm} | >{\raggedright\arraybackslash}p{3.2cm} | >{\raggedright\arraybackslash}p{4.2cm}}
+\toprule
+\textbf{Dimension} & \textbf{ASL} & \textbf{TSL} & \textbf{Similarity} \\
+\midrule
+\endfirsthead
+
+\toprule
+\textbf{Dimension} & \textbf{ASL} & \textbf{TSL} & \textbf{Similarity} \\
+\midrule
+\endhead
+
+\bottomrule
+\endfoot
+
+Vocabulary
+& $\sim$2,723 signs
+& $\sim$3,500 lexical items
+& \textbf{Low.} Independent lexicons, no shared gloss mapping. \\
+\midrule
+
+Grammar and sentence structure
+& Topic-comment, flexible word order, spatial grammar
+& Topic-comment, SOV-preferred, spatial grammar
+& \textbf{Medium.} Shared spatial grammar; different word-order preferences. \\
+\midrule
+
+Handshapes
+& $\sim$40--52 handshapes
+& $\sim$62 handshapes
+& \textbf{Medium--High.} Substantial visual overlap; different categorization. \\
+\midrule
+
+Facial expressions and NMS
+& Facial expressions, mouth morphemes, head movements, eye gaze
+& Facial expressions, mouth morphemes, head movements, eye gaze
+& \textbf{Medium.} Shared core functions; usage patterns differ. \\
+\midrule
+
+Body movement and signing space
+& Spatial agreement, role shift, body orientation
+& Similar mechanisms documented
+& \textbf{Limited evidence.} Comparable use assumed; no direct comparative studies. \\
+
+\end{longtable}
+
+\subsection{ML Transferability Assessment}
+The linguistic comparison presented in Sections 4.1--4.5 indicates that ASL and TSL differ substantially at the lexical level while sharing a number of fundamental visual and structural characteristics. These observations provide a basis for assessing which components of ASL recognition systems are likely to be reusable for TSL recognition.
+
+At the feature level, both languages rely on the same human articulators, including the hands, face, and upper body. Furthermore, the comparison of handshape inventories, non-manual signals, and signing-space usage suggests that many visual patterns observed in ASL also exist in TSL. Therefore, landmark extraction methods, visual feature representations, and temporal sequence modeling approaches developed for ASL are expected to remain relevant for TSL. Existing architectures such as GRU-, LSTM-, or Transformer-based sign language recognition models may therefore provide useful starting points for TSL development.
+
+At the lexical level, however, transferability is considerably lower. ASL and TSL possess distinct vocabularies and do not share a standardized sign-to-gloss mapping. Consequently, the output classes learned by an ASL recognition model cannot be directly applied to TSL. Any practical TSL recognition system will require its own TSL-specific gloss set and corresponding labeled training data.
+
+Non-manual signals represent an intermediate case. Both languages employ facial expressions, head movements, and eye gaze as important components of communication, but differences in usage patterns have also been reported. As a result, representations learned from ASL non-manual signals may provide useful prior knowledge, but adaptation using TSL data is likely to be necessary.
+
+Overall, the evidence reviewed in this report suggests that transferability is highest at the feature and architecture levels, moderate for non-manual signal modeling, and lowest at the vocabulary and classifier levels. Therefore, adapting existing ASL pipelines and pretrained models appears to be a feasible strategy for accelerating TSL development, provided that sufficient TSL-labeled data are available for fine-tuning and evaluation.
+
+\textbf{Implication for MiTAC:} Existing ASL preprocessing pipelines, landmark extraction methods, and model architectures are promising candidates for reuse in a TSL system. However, a TSL-specific dataset remains essential, as the vocabulary and output label space cannot be transferred directly from ASL.
+
+\newpage
+
+% ══════════════════════════════════════════════════════════════════════════════
+
+\section{Reusable Components for TSL}
+This chapter evaluates which components of existing ASL recognition pipelines can be reused for Taiwan Sign Language (TSL) recognition. Each component is categorized into one of three levels: \textbf{Reusable directly}, \textbf{Requires adaptation}, or \textbf{Not directly reusable}, depending on the extent to which it can be applied to TSL.
+
+The assessment is based on the linguistic comparison presented in Chapter~3 together with the findings discussed throughout this report. The focus is on individual pipeline components rather than specific recognition models, identifying which parts are language-independent and which require modifications to support TSL.
+
+The evaluation covers the complete recognition pipeline, including landmark
+preprocessing (Section~4.1), feature extraction (Section~4.2), sequence modeling (Section~4.3), data augmentation (Section~4.4), the training pipeline (Section~4.5), loss functions (Section~4.6), the inference pipeline (Section~4.7), and concludes with an overall reusability summary (Section~4.8).
+
+\subsection{MediaPipe Landmark Preprocessing}
+
+MediaPipe Holistic is an open-source framework developed by Google that simultaneously extracts face, hand, and body pose landmarks from a standard RGB camera feed. For each video frame, the framework detects body pose, hand, and facial landmarks and converts them into structured numerical representations that can be used by downstream machine learning models.
+
+A detailed feasibility study of MediaPipe Holistic has already been conducted as part of this internship and is documented separately in the report
+\textit{Feasibility Study of MediaPipe Holistic for Taiwan Sign Language Recognition}.
+That report provides a comprehensive discussion of the framework architecture,
+landmark representation, deployment feasibility, and preliminary experiments on Taiwan
+Sign Language samples. To avoid repeating the same technical details, this section only
+summarizes the role of MediaPipe Holistic in the proposed recognition pipeline.
+
+\subsection{Feature Extraction}
+
+After landmark preprocessing, the extracted landmarks must be converted into features for the recognition model. Existing sign language recognition systems commonly use three types of features: raw coordinate sequences, handcrafted geometric features, and temporal derivative features. Their main differences lie in robustness, computational cost, and suitability for different datasets.
+
+\subsubsection*{Raw Coordinate Sequences}
+
+Raw coordinate sequences use the normalized $(x, y, z)$ landmark coordinates directly as the model input. This is the simplest and most widely adopted approach in modern landmark-based sign language recognition models because it requires no additional feature engineering and allows end-to-end learning~\cite{li2020wlasl, bohacek2022spoter, hu2021signbert}.
+
+The main limitation is sensitivity to signer position and camera viewpoint, making consistent landmark normalization an important preprocessing step. The contribution of the depth ($z$) coordinate also varies across datasets, and its usefulness for TSL should be evaluated experimentally.
+
+\subsubsection*{Handcrafted Geometric Features}
+
+Instead of using raw coordinates directly, geometric relationships such as distances between landmarks or joint angles can be computed before model training. These features are generally more robust to variations in signer position and body size, making them particularly useful for datasets collected from multiple signers. Their disadvantage is the additional preprocessing required and the need to determine which geometric features are most informative~\cite{sign2pose, asl_alphabet_features}.
+
+\subsubsection*{Temporal Derivative Features}
+Temporal derivative features describe how landmarks move over time by measuring quantities such as velocity and acceleration. These features explicitly capture motion dynamics — for example, the speed and direction of hand movement — and have been used as supplementary features alongside raw coordinates in recent sign language recognition systems~\cite{csrlconformer2025}. When sufficient training data is available, modern sequence models such as GRUs and Transformers can also learn temporal dynamics implicitly from coordinate sequences without explicit derivative computation.
+
+\subsubsection*{Reusability Assessment for TSL}
+
+Feature extraction operates on landmark coordinates rather than language-specific information. Therefore, the same feature extraction methods can be applied to both ASL and TSL without fundamental modifications.
+
+For an initial TSL MVP, raw coordinate sequences are recommended because they are simple, well established, and consistent with the approach used in the MiTAC COMPUTEX demo. As the TSL dataset becomes larger and more diverse, geometric features can be introduced to improve robustness across different signers. Therefore, the feature extraction component is classified as Reusable directly.
+
+\subsection{Sequence Modeling}
+
+Sign language recognition is inherently a sequential problem: the meaning of a sign is determined not by a single frame but by how landmark configurations evolve over time. After feature extraction, a sequence model learns these temporal dependencies and produces a gloss prediction. This section first describes the architecture used by the existing MiTAC COMPUTEX ASL demo, then reviews alternative architectures and recent high-performing approaches, and finally discusses normalization and fusion strategies that are relevant to building an accurate yet lightweight TSL recognition system.
+
+\subsubsection*{Architecture Used by the MiTAC COMPUTEX Demo}
+
+The MiTAC COMPUTEX ASL demo~\cite{mitac_demo} adopts a hybrid architecture that combines one-dimensional temporal convolution with Transformer self-attention. The convolution layers capture local motion patterns, while the attention mechanism models long-range dependencies across the entire sign sequence. The model has demonstrated real-time performance on landmark sequences, making it a practical reference architecture for TSL deployment.
+
+From a TSL perspective, this architecture is directly reusable because it operates on language-independent landmark sequences. Only the output classifier must be replaced and the model retrained using TSL glosses. As with other attention-based models, sufficient training data is important to fully exploit its performance.
+
+\subsubsection*{Alternative Architectures}
+
+Several alternative sequence modeling architectures have also been widely adopted for landmark-based sign language recognition. 
+
+\textbf{Recurrent models (GRU and LSTM)} are particularly effective for small- to medium-sized datasets and have been successfully applied to multiple sign
+languages~\cite{subramanian2022mopgru, gru_lstm_preprocessing}. Compared with LSTM, GRU requires fewer parameters while achieving comparable performance. Studies on WLASL also show that recurrent models can outperform Transformers when only limited labeled data is available~\cite{efficient_temporal_slr}, making GRU an attractive choice for an early TSL prototype.
+
+This trend is illustrated in Figure~\ref{fig:gru_lstm_preprocessing}, where GRU consistently outperforms LSTM across most preprocessing configurations on WLASL100. The same results also show that progressive normalization and hand interpolation raise accuracy substantially, reinforcing the importance of preprocessing discussed later in this section.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/gru_lstm_preprocessing_table.png}
+    \caption{Comparison of preprocessing strategies and their effect on LSTM and GRU 
+    accuracy on the WLASL100 and a custom ASL dataset. GRU outperforms LSTM in most 
+    configurations, and progressive normalization of body parts together with hand 
+    interpolation substantially improves accuracy. Adapted from~\cite{gru_lstm_preprocessing}.}
+    \label{fig:gru_lstm_preprocessing}
+\end{figure}
+
+\textbf{Transformer models} have achieved state-of-the-art performance on several large-scale ASL datasets. SPOTER~\cite{bohacek2022spoter} demonstrated that normalized landmark sequences alone are sufficient for highly accurate sign recognition. However, Transformers generally require larger training datasets and additional tuning when adapted to new sign languages~\cite{efficient_temporal_slr, bdsl_spoter}.
+
+\textbf{Graph Convolutional Networks (GCNs)} explicitly model the spatial relationships between body joints and have shown promising performance in pose-based recognition systems~\cite{li2020word, tunga2021gcnbert}. Their higher implementation complexity and greater dependence on training data, however, make them less suitable for an initial TSL prototype.
+
+\subsubsection*{Recent High-Accuracy Approaches}
+
+Recent studies suggest that improvements in recognition accuracy often come from better data preprocessing rather than from substantially more complex network architectures. Sign2Pose~\cite{sign2pose} reports significantly higher accuracy than earlier pose-based models while maintaining a lightweight Transformer architecture. The reported performance gains mainly result from improved preprocessing, including keyframe selection, data augmentation, and signing-space normalization.
+
+Among these contributions, signing-space normalization appears to be one of the most important factors. By reducing variations caused by camera position, signer location, and body proportions, normalization produces more consistent landmark representations before they are passed to the sequence model.
+
+\subsubsection*{Normalization, Fusion, and the Edge Trade-off}
+
+Although MediaPipe Holistic returns image-normalized landmark coordinates, these coordinates are still influenced by camera viewpoint, signer position, and body size. Additional signing-space normalization is therefore required to reduce signer variability, as discussed in Section~4.1.
+
+Two normalization strategies are commonly considered:
+
+\begin{enumerate}
+    \item \textbf{Geometric normalization}, which computes a reference coordinate system directly from MediaPipe landmarks. This approach introduces almost no additional computational cost and is well suited to edge deployment.
+
+    \item \textbf{Detector-based normalization}, which uses an additional object detector (such as YOLOv3) to estimate the signing space. While this approach has been shown to improve recognition accuracy, it also introduces significant computational overhead because an additional detection model must run on every frame.
+\end{enumerate}
+
+For an edge-based TSL system, geometric normalization provides a more practical starting point. Whether detector-based normalization offers sufficient additional accuracy to justify its computational cost remains an open question for future TSL experiments.
+
+Another possible direction is multi-stream fusion, where landmark information is combined with complementary visual features. Such approaches have achieved strong performance on ASL datasets~\cite{ensemble_fusion}. Based on the literature reviewed in this report, no published work was found that combines MediaPipe Holistic with a dedicated hand detector specifically to compensate for landmark failures caused by hand occlusion or rapid motion. While this could improve robustness for TSL, it would also increase computational cost and engineering complexity, making it more suitable as a future research direction than for an initial MVP.
+
+\subsubsection*{Reusability Assessment for TSL}
+
+All sequence modeling architectures discussed in this section operate on landmark sequences rather than language-specific information. Consequently, the architectures themselves are directly reusable for TSL, while only the output classifier and training data need to be replaced.
+
+For an initial TSL MVP with limited data, GRU provides the best balance between accuracy, computational efficiency, and training requirements. If a larger TSL dataset becomes available, the hybrid convolution--attention architecture used in the MiTAC COMPUTEX demo offers a strong deployment candidate because it has already demonstrated real-time performance on landmark-based recognition.
+
+Overall, the literature suggests that improvements in preprocessing and data quality often contribute more to recognition performance than changing the sequence model architecture alone. Therefore, building a robust preprocessing pipeline and collecting a high-quality TSL dataset should be prioritized before exploring more complex model architectures.
+
+In summary, the sequence modeling architecture is classified as Reusable directly, as it operates on language-independent landmark sequences and requires only the output classifier to be replaced. Signing-space normalization should be added to the preprocessing pipeline, since it is a major contributor to the accuracy of recent pose-based systems. Detector-based normalization and multi-stream fusion require adaptation and additional computational budget, and are better treated as future research directions once a baseline TSL system is in place.
+
+\subsection{Data Augmentation Techniques}
+
+Data augmentation increases the diversity of the training set by applying transformations to existing samples, helping reduce overfitting and improve generalization. This is particularly valuable for TSL, where labeled training data is expected to be limited. Since the recognition pipeline operates on landmark sequences rather than raw video, augmentation can be applied directly to landmark coordinates without reprocessing videos through MediaPipe, making it both efficient and computationally inexpensive.
+
+\subsubsection*{Geometric Augmentation}
+
+Geometric augmentation applies spatial transformations to landmark coordinates. Common operations include rotation, scaling, translation, and horizontal flipping~\cite{stack_transformer_slr, brazilian_skeleton_slr}. These transformations simulate natural variations in signer position, body posture, and camera viewpoint, improving the model's robustness to real-world conditions.
+
+Horizontal flipping requires particular care in sign language recognition because it effectively exchanges the left and right hands. This can simulate left-handed and right-handed signing, but may produce invalid samples if handedness carries linguistic meaning. The same consideration applies to TSL and should be validated against TSL signing conventions before being included in the training pipeline.
+
+\subsubsection*{Temporal Augmentation}
+
+Temporal augmentation modifies the time dimension of a landmark sequence rather than its spatial coordinates. Common techniques include temporal resampling and frame dropping, which simulate natural variations in signing speed across different signers. These techniques help improve the model's robustness to differences in signing style between individuals.
+
+\subsubsection*{Advanced Augmentation}
+
+More sophisticated augmentation methods have also been proposed, including synthetic skeleton sequence generation using Generative Adversarial Networks
+(GANs)~\cite{adversarial_skeleton_aug} and sign language production
+models~\cite{slp_augmentation}. These approaches can generate additional training samples but require substantially greater implementation effort. For an initial TSL system, they are unlikely to be necessary and are better considered as future enhancements if conventional augmentation proves insufficient.
+
+\subsubsection*{Reusability Assessment for TSL}
+
+Data augmentation operates on landmark coordinates rather than language-specific information. Therefore, the geometric and temporal augmentation techniques described above can be applied directly to TSL and are classified as
+Reusable directly.
+
+For an initial TSL dataset, augmentation provides one of the most cost-effective ways to increase training diversity without collecting additional data. Geometric and temporal augmentation should therefore be incorporated from the beginning of model training. Horizontal flipping, however, should only be applied after confirming that it is consistent with TSL signing conventions for the target vocabulary.
+
+\subsection{Training Pipeline}
+
+The training pipeline defines how a recognition model is optimized, including the choice of optimizer, learning rate, regularization methods, and data splitting strategy. These components control the optimization process rather than the linguistic content of the data, making them largely independent of the sign language itself.
+
+\subsubsection*{Optimization Strategy}
+
+Adam is the most commonly used optimizer in landmark-based sign language recognition and has demonstrated stable performance across a variety of architectures. Existing MediaPipe-based systems commonly adopt Adam with a relatively small learning rate~\cite{subramanian2022mopgru}, making it an appropriate starting point for TSL training. The exact hyperparameter values should be tuned once TSL training data becomes available.
+
+\subsubsection*{Regularization and Data Splitting}
+
+Since the initial TSL dataset is expected to be limited, preventing overfitting is a key consideration. Standard regularization techniques such as dropout and batch normalization should therefore be incorporated during training. Previous work also found that compact models such as GRU generalized better than larger recurrent architectures when training data was limited~\cite{subramanian2022mopgru}, reinforcing the recommendation presented in Section~4.3.
+
+The dataset should be divided into independent training, validation, and test sets to provide a reliable estimate of model performance. The exact split may vary depending on dataset size, but maintaining a held-out test set is essential for unbiased evaluation.
+
+\subsubsection*{Reusability Assessment for TSL}
+
+The training pipeline is determined by optimization strategies rather than
+language-specific information. Therefore, the optimizer, regularization methods, and data splitting strategies used in existing ASL recognition systems are directly applicable to TSL and are classified as Reusable directly.
+
+Although the overall training procedure can be reused without modification, individual hyperparameters should be treated as initial recommendations and adjusted according to the size and characteristics of the collected TSL dataset.
+
+\subsection{Loss Functions}
+
+The loss function defines the optimization objective used during model training. Since it depends on the recognition task rather than the sign language itself, the same loss functions can generally be applied to both ASL and TSL systems.
+
+\subsubsection*{Cross-Entropy Loss}
+
+For isolated (word-level) sign language recognition, the task is formulated as a multi-class classification problem in which each input sequence corresponds to a single gloss. Cross-entropy loss is the standard objective for this setting and is widely used in landmark-based sign language recognition models, including MOPGRU~\cite{subramanian2022mopgru} and SignBERT during fine-tuning~\cite{hu2021signbert}. Since the planned TSL MVP also targets isolated sign recognition, cross-entropy is the recommended default loss function.
+
+\subsubsection*{Label Smoothing}
+
+Label smoothing is a simple extension of cross-entropy that reduces model overconfidence by assigning a small probability to non-target classes. It has been shown to improve generalization and reduce overfitting~\cite{asl_translation_ls}, making it particularly useful when training data is limited. For an initial TSL dataset, label smoothing can be applied directly without modifying the model architecture.
+
+\subsubsection*{CTC Loss}
+
+If the system is extended to continuous sign language recognition in the future, Connectionist Temporal Classification (CTC) loss becomes the standard training objective. Unlike isolated recognition, continuous signing does not provide explicit boundaries between individual signs, and CTC enables the model to learn this alignment automatically~\cite{cslr_crosslingual}. It is therefore not required for the initial TSL MVP but should be considered for future continuous recognition systems.
+
+\subsubsection*{Reusability Assessment for TSL}
+
+Loss functions are determined by the recognition task rather than by language-specific characteristics. Therefore, cross-entropy loss, optionally combined with label smoothing, is directly applicable to isolated TSL recognition and is classified as Reusable directly. If the project later expands to continuous TSL recognition, CTC loss can be adopted without fundamental modification. Only the number of output classes must be updated to match the TSL gloss vocabulary.
+
+\subsection{Inference Pipeline}
+
+The inference pipeline defines how a trained model is deployed to recognize signs from a live video stream. Unlike training, inference must operate with low latency to provide a responsive user experience. This section evaluates whether existing ASL inference pipelines can be directly adopted for TSL.
+
+\subsubsection*{Streaming Inference}
+
+In deployment, the system continuously receives video frames from a camera. Each frame is processed by MediaPipe Holistic to extract landmarks, which are accumulated into a temporal buffer before being passed to the recognition model. Since the model operates on compact landmark coordinates rather than raw images, inference remains computationally efficient and is suitable for deployment on standard hardware. The MiTAC COMPUTEX demo~\cite{mitac_demo} demonstrates the practicality of this pipeline by achieving real-time recognition using a TFLite deployment.
+
+\subsubsection*{Sliding Window Recognition}
+
+Rather than waiting for an entire gesture to finish, real-time systems typically use a sliding window that continuously analyzes the most recent frames and updates predictions as new frames arrive~\cite{slrnet, online_cslr}. This allows the system to recognize signs continuously while maintaining low latency. The optimal window size depends on the characteristics of the target TSL dataset, particularly the typical duration of TSL signs.
+
+\subsubsection*{Prediction Smoothing}
+
+Frame-by-frame predictions may fluctuate during the transition between signs. To improve stability, most systems apply simple post-processing techniques such as confidence thresholding or prediction buffering before displaying the final result to the user~\cite{rt_asl_deque}. These techniques are independent of the sign language and can be applied directly to TSL.
+
+\subsubsection*{Reusability Assessment for TSL}
+
+The inference pipeline depends on landmark sequences and model outputs rather than language-specific information. Therefore, the streaming architecture, sliding window mechanism, and prediction smoothing strategies used by existing ASL systems are classified as Reusable directly for TSL.
+
+The MiTAC COMPUTEX demo already provides a complete real-time inference pipeline that can be reused with a newly trained TSL model. Only the trained weights and output gloss set need to be replaced. The remaining parameters, such as the sliding window length and confidence threshold, should be tuned according to the characteristics of the collected TSL dataset and the target deployment scenario.
+
+\newpage
+
+% ── Summary table ─────────────────────────────────────────────────────────────
+\subsection{Reusability Summary}
+
+This section summarizes the reusability assessment of each component in the ASL
+recognition pipeline for Taiwan Sign Language (TSL). Each component is classified into one of three levels: \textbf{Direct}, \textbf{Adaptation}, or \textbf{Rebuild}. The assessment shows that most components are language-independent and can be reused for TSL with little or no modification, while the primary adaptation effort lies in TSL-specific data and vocabulary.
+
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{0pt}
+
+\begin{longtable}{L{3.4cm}L{2cm}L{8.6cm}}
+
+\caption{Reusability assessment of ASL recognition pipeline components for TSL.}
+\label{tab:reusability_summary}\\
+
+\hline
+\textbf{Component} &
+\textbf{Level} &
+\textbf{Recommendation} \\
+\hline
+\endfirsthead
+
+\multicolumn{3}{c}{\tablename\ \thetable\ (continued)}\\
+\hline
+\textbf{Component} &
+\textbf{Level} &
+\textbf{Recommendation} \\
+\hline
+\endhead
+
+\hline
+\endfoot
+
+MediaPipe landmark preprocessing & Direct & Reuse MediaPipe landmark extraction. Add signing-space normalization to improve robustness across different signers. \\
+\hline
+
+Feature extraction & Direct & Use raw coordinate sequences for the MVP. Introduce geometric features as the dataset becomes larger and more diverse. \\
+\hline
+
+Sequence modeling & Direct & Reuse GRU, LSTM, Transformer, hybrid convolution- attention, or GCN architectures. Retrain only the output classifier using TSL glosses. \\
+\hline
+
+Data augmentation & Direct & Apply geometric and temporal augmentation. Validate horizontal flipping against TSL signing conventions before use. \\
+\hline
+
+Training pipeline & Direct & Reuse the optimization strategy, regularization methods, and data splitting. Tune hyperparameters using TSL data. \\
+\hline
+
+Loss functions & Direct & Use Cross-Entropy for the isolated-sign MVP. Adopt CTC only if the system is extended to continuous TSL recognition. \\
+\hline
+
+Inference pipeline & Direct & Reuse the streaming pipeline, sliding window, and prediction smoothing. Tune the window size and confidence threshold for deployment. \\
+\hline
+
+Output classifier and vocabulary & Rebuild & Develop a new TSL gloss vocabulary and retrain the classifier using labeled TSL data. The network architecture itself can be reused. \\
+\hline
+
+Advanced techniques & Adaptation & Detector-based normalization and multi stream fusion may improve robustness but increase computational cost. Evaluate them after establishing a reliable TSL baseline. \\
+\hline
+
+\end{longtable}
+
+\subsubsection*{Summary}
+
+The assessment indicates that most components of an ASL recognition pipeline can be reused directly for TSL because they operate on landmark sequences rather than language-specific information. MediaPipe preprocessing, feature extraction, sequence modeling, data augmentation, training strategies, loss functions, and the inference pipeline can all be adopted with little or no modification.
+
+The primary engineering challenge is therefore not redesigning the recognition pipeline, but collecting a representative TSL dataset and adapting the system to the linguistic characteristics of Taiwan Sign Language. In particular, a TSL-specific gloss vocabulary, labeled training data, and appropriate signing-space normalization are essential for building an accurate recognition system.
+
+Overall, these findings indicate that existing ASL recognition pipelines provide a strong engineering foundation for TSL development. Rather than designing a new system from scratch, future work should focus on collecting representative TSL data, adapting the recognition vocabulary, and validating the pipeline under real-world deployment conditions.
+
+\newpage
+
+% ══════════════════════════════════════════════════════════════════════════════
+
+\section{Transfer Learning Approaches}
+
+Chapter~3 showed that ASL and TSL share common visual and structural characteristics despite differences in vocabulary and grammar. Building on this linguistic comparison, Chapter~4 demonstrated that most components of an ASL recognition pipeline can be reused for TSL. This chapter therefore focuses on how knowledge learned from existing ASL models can be transferred efficiently to a TSL recognition system through transfer learning.
+
+Transfer learning is particularly relevant because the primary challenge identified
+throughout this report is the limited availability of labeled TSL data. Rather than training a recognition model entirely from scratch, transfer learning allows knowledge learned from ASL to provide a strong starting point, reducing the amount of labeled TSL data required for training.
+
+A key piece of evidence supports this approach. Although ASL and TSL belong to different sign language families, previous work has shown that transfer learning between unrelated sign languages is effective. Pre-training a recognition model on the ASL dataset MS-ASL and fine-tuning it on the German Sign Language dataset SIGNUM improved recognition accuracy across all target dataset sizes, with performance gains of 8\%, 21\%, and 17\% for large, medium, and small target training sets respectively. Notably, the largest gains occurred for the small and medium datasets, indicating that transfer learning is most beneficial precisely when target-language data is limited --- the situation faced by TSL.~\cite{sl_transfer_i3d}. This study used an appearance-based (I3D) model rather than a pose-based one, so the reported accuracy gain may not transfer directly to a landmark-based pipeline. Nonetheless, it demonstrates that representations learned from one sign language can benefit another even when the vocabularies are entirely different, supporting the use of transfer learning for the proposed TSL system.
+
+The following sections evaluate practical transfer learning strategies for developing a TSL recognition system.
+
+
+\subsection{Using ASL Models as Feature Extractors}
+
+A pretrained ASL recognition model learns, through its internal layers, to transform raw landmark sequences into higher-level representations that capture hand motion, body pose, and temporal patterns. As discussed in Chapter~3, many of these low-level visual characteristics are shared across sign languages. Consequently, representations learned from ASL are expected to remain useful for TSL, even though the two languages differ in their vocabulary and grammar.
+
+This observation motivates the simplest transfer learning strategy: using a pretrained ASL model as a fixed feature extractor. The pretrained layers are frozen and used only to transform input landmark sequences into feature representations, while a new lightweight classifier is trained on top using TSL data. In this setting, the pretrained model provides general visual representations, and only the final mapping from those features to TSL glosses must be learned.
+
+Freezing the pretrained layers offers two practical advantages. First, because only the classifier is trained, far fewer parameters are updated, reducing both computational cost and the risk of overfitting. This is particularly valuable when only a small amount of labeled TSL data is available. Second, training becomes considerably faster than updating the entire network, making this approach suitable for rapid prototyping and early experiments.
+
+The main limitation is that the extracted features are not adapted to the specific characteristics of TSL. As a result, the achievable recognition accuracy may be lower than approaches that allow the pretrained representations to be updated, such as fine-tuning.
+
+Overall, using an ASL model as a feature extractor provides a practical baseline for an initial TSL system. It enables rapid development with limited labeled data and serves as a natural starting point before progressing to fine-tuning as larger TSL datasets become available.
+
+
+\subsection{Partial Fine-tuning}
+
+While low-level visual representations learned from ASL are expected to transfer across sign languages, higher-level representations become increasingly dependent on the characteristics of the target language. This observation motivates partial fine-tuning, in which the lower layers of a pretrained ASL model are frozen while the higher layers and a newly initialized output classifier are updated using TSL data.
+
+Compared with using a fixed feature extractor, partial fine-tuning allows the model to adapt its higher-level representations to TSL-specific signing patterns while still preserving the general visual knowledge learned from ASL. Because only part of the network is updated, partial fine-tuning typically requires less labeled data and fewer training iterations than training an entire model from random initialization~\cite{sl_transfer_i3d}.
+
+For TSL, this approach aligns naturally with the reusability assessment presented in Chapter~4: the pretrained feature extraction backbone can be largely reused, while the output classifier is replaced to match the TSL gloss vocabulary. Compared with full fine-tuning, the smaller number of trainable parameters also reduces the risk of overfitting when the available TSL dataset is limited.
+
+Overall, partial fine-tuning provides the best balance between implementation effort, data efficiency, and recognition performance. Once an initial labeled TSL dataset becomes available, it is therefore the recommended transfer learning strategy for the proposed TSL recognition system.
+
+\subsection{Full Fine-tuning}
+
+Full fine-tuning sits at the opposite end of the spectrum from feature extraction: instead of freezing the pretrained layers, all layers of the network are updated using TSL data, starting from ASL-pretrained weights. This allows the entire network, including the lower-level representations, to adapt to the specific characteristics of TSL rather than reusing ASL representations unchanged. When sufficient labeled TSL data is available, this additional flexibility can potentially achieve higher recognition accuracy than feature extraction or partial fine-tuning.
+
+The cost of this flexibility is a higher data requirement. Because all layers are
+updated, the network has many more trainable parameters, and a small TSL dataset may not provide enough examples to constrain them effectively, increasing the risk of overfitting. Full fine-tuning therefore becomes practical only after a moderately sized labeled TSL dataset has been collected.
+
+A further consideration is the possibility of negative transfer. Transfer learning is most effective when the source and target tasks share useful representations; if the differences between ASL and TSL become significant at certain levels of representation, pretrained knowledge may reduce rather than improve performance. Since ASL and TSL belong to different language families, this possibility cannot be excluded in advance and should be evaluated empirically once sufficient TSL data becomes available.
+
+Consequently, full fine-tuning is best viewed as a strategy for improving recognition performance after a reliable TSL baseline has already been established through feature extraction or partial fine-tuning.
+
+\subsection{Domain Adaptation}
+
+The previous transfer strategies all assume access to at least some labeled TSL data. Domain adaptation addresses a different scenario: when the source domain (ASL) has abundant labeled data, but the target domain (TSL) has only limited labeled data or a larger amount of unlabeled data. The core problem it tackles is domain mismatch, meaning that even when two tasks are similar, differences in signers, recording conditions, or signing styles can cause a model trained on one domain to perform poorly on the other.
+
+Unlike the previous transfer strategies, domain adaptation attempts to compensate for the parts of the learned representation that may not transfer directly across sign languages. To achieve this, domain adaptation techniques aim to reduce the mismatch between source and target feature distributions, allowing knowledge learned from ASL to transfer more effectively to TSL. A notable advantage is that some methods can exploit unlabeled TSL data, reducing the amount of manual annotation required.
+
+In practice, however, domain adaptation is considerably more complex to implement than feature extraction or fine-tuning, and it is less commonly adopted in current sign language recognition systems. Given the practical objective of developing an initial TSL system, partial fine-tuning is expected to provide a better balance between implementation complexity and recognition performance.
+
+Consequently, domain adaptation is best regarded as a future research direction to explore after a reliable TSL baseline has been established.
+
+
+\subsection*{Transfer Learning Recommendation}
+
+Table~\ref{tab:transfer_summary} summarizes the recommended transfer learning strategies
+for different stages of TSL system development.
+
+\begin{table}[htbp]
+\centering
+\caption{Recommended transfer learning strategies for TSL development.}
+\label{tab:transfer_summary}
+\begin{tabular}{p{3.8cm}p{3.4cm}p{6.8cm}}
+\hline
+\textbf{Strategy} & \textbf{When to Use} & \textbf{Recommendation} \\
+\hline
+Feature extractor & Very limited labeled TSL data & Use a pretrained ASL model as a fixed feature extractor to establish an initial TSL baseline. \\
+\hline
+Partial fine-tuning & Initial labeled TSL dataset available &
+\textbf{Recommended.} Replace the output classifier and fine-tune the upper layers using labeled TSL data. \\
+\hline
+Full fine-tuning & Larger TSL dataset & Update all pretrained layers to maximize recognition performance once sufficient TSL data becomes available. \\
+\hline
+Domain adaptation & Research setting or abundant unlabeled TSL data & Advanced research direction. Consider after establishing a reliable TSL recognition baseline. \\
+\hline
+\end{tabular}
+\end{table}
+
+
+\subsubsection*{Summary}
+
+The evidence reviewed in this chapter suggests that transfer learning is a practical way to reduce the amount of labeled TSL data required for model development. Among the strategies discussed, partial fine-tuning offers the best balance between implementation effort, training efficiency, and recognition performance, making it the recommended approach once an initial labeled TSL dataset is available.
+
+Transfer learning should therefore be viewed as a technique for reducing the amount of labeled TSL data required rather than replacing the need for a dedicated TSL dataset. Developing a representative TSL gloss vocabulary and collecting high-quality labeled TSL data remain essential for building an accurate and practical recognition system.
+
+Overall, transfer learning provides a practical pathway for accelerating TSL system development by leveraging existing ASL models, while recognizing that the long-term performance of the system ultimately depends on the availability of high-quality TSL training data.
+
+\newpage
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Advanced Training Techniques}
+\todo{Fill in after literature survey — estimated 1 day}
+
+\subsection{Self-supervised Learning}
+\placeholder{...}
+
+\subsection{Contrastive Learning}
+\placeholder{...}
+
+\subsection{Knowledge Distillation}
+\placeholder{...}
+
+\subsection{Semi-supervised Learning}
+\placeholder{Particularly relevant given limited TSL labeled data.}
+
+\subsection{Few-shot Learning}
+\placeholder{...}
+
+\subsection{Continual Learning}
+\placeholder{Adding new TSL signs without catastrophic forgetting.}
+
+\newpage
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Public Resources}
+\todo{Fill in — can start immediately with GitHub search}
+
+\subsection{Open-source Repositories}
+\begin{itemize}
+  \item \texttt{github.com/209sontung/sign-language} — MiTAC COMPUTEX demo (ASL, MediaPipe + GRU)
+  \item \placeholder{Add more repos here}
+\end{itemize}
+
+\subsection{Pretrained Models and Weights}
+\placeholder{HuggingFace models, MediaPipe pretrained checkpoints, etc.}
+
+\subsection{Public ASL Datasets}
+\placeholder{WLASL, MS-ASL, ASL-Citizen, How2Sign — size, license, format.}
+
+\subsection{Key Research Papers}
+\placeholder{List papers referenced throughout this report.}
+
+\subsection{Benchmark Implementations}
+\placeholder{Leaderboard links, PapersWithCode entries.}
+
+\newpage
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Recommendations for MiTAC}
+\todo{Fill in last — after all sections above are complete}
+
+\subsection{Components That Can Be Reused Directly}
+\placeholder{...}
+
+\subsection{Components That Require Retraining}
+\placeholder{...}
+
+\subsection{Most Suitable Approaches for a TSL MVP}
+\placeholder{...}
+
+\subsection{Suggested Development Roadmap}
+
+\todo{Draft roadmap table}
+
+\begin{longtable}{p{1.5cm} p{3.5cm} p{7.5cm}}
+  \toprule
+  \textbf{Phase} & \textbf{Focus} & \textbf{Key Actions} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \textbf{Phase} & \textbf{Focus} & \textbf{Key Actions} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  Phase 1 & \placeholder{...} & \placeholder{...} \\
+  Phase 2 & \placeholder{...} & \placeholder{...} \\
+  Phase 3 & \placeholder{...} & \placeholder{...} \\
+\end{longtable}
+
+\newpage
+
+% ══════════════════════════════════════════════════════════════════════════════
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

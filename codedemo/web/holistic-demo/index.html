@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>COMPUTEX TSL Demo</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <!-- ASL/FP module styles — loaded after styles.css so it can override. Remove this line to disable ASL/FP visuals. -->
+    <link rel="stylesheet" href="./styles_asl_ext.css" />
+  </head>
+  <body>
+    <main class="demo-shell">
+      <header class="demo-header">
+        <div>
+          <p class="eyebrow">COMPUTEX Taiwan Sign Language</p>
+          <h1>Real-Time Sign Recognition</h1>
+        </div>
+        <div class="control-bar">
+          <button id="startButton" class="primary">Start</button>
+          <button id="stopButton" class="secondary" disabled>Stop</button>
+          <label class="toggle">
+            <input id="mirrorToggle" type="checkbox" checked />
+            <span>Mirror</span>
+          </label>
+        </div>
+      </header>
+
+      <!-- ============================================================ -->
+      <!-- ASL/FP MODULE BEGIN — 2-column grid wrapper added by ASL POC -->
+      <!-- To remove ASL/FP additions:                                  -->
+      <!--   1. delete the .main-grid wrapper (keep what's inside .main-grid__left)  -->
+      <!--   2. delete the entire .main-grid__right block               -->
+      <!--   3. remove styles_asl_ext.css <link> in <head>              -->
+      <!--   4. drop /api/recognize-asl from tools/holistic_demo.py     -->
+      <!--   5. delete server/asl_poc/, server/api/recognize_asl.py     -->
+      <!--   6. drop ASL/FP imports/init in web/holistic-live/app.js    -->
+      <!--      (search for "asl_ext_module")                           -->
+      <!-- ============================================================ -->
+      <div class="main-grid">
+        <!-- LEFT: smaller camera + TSL recognized text + demo content (ORIGINAL TSL UI) -->
+        <div class="main-grid__left">
+          <section class="stage-card" aria-label="Live demo">
+            <div id="stage" class="stage stage--mirror">
+              <video id="inputVideo" playsinline muted autoplay></video>
+              <canvas id="overlayCanvas"></canvas>
+            </div>
+            <section class="demo-result" aria-live="polite">
+              <p class="demo-result__label">Recognized text</p>
+              <p id="recognitionOverlayText" class="demo-result__text">Waiting</p>
+            </section>
+            <section id="demoContentRow" class="demo-content-row" aria-live="polite">
+              <article class="demo-content-panel demo-content-panel--text">
+                <p id="demoContentLabel" class="demo-content-label">Live response</p>
+                <p id="demoLargeText" class="demo-large-text">
+                  Start signing to see the demo response.
+                </p>
+              </article>
+              <article class="demo-content-panel demo-content-panel--visual">
+                <p class="demo-content-label">Visual cue</p>
+                <div id="demoVisual" class="demo-visual" aria-hidden="true">
+                  <svg viewBox="0 0 240 160" role="img">
+                    <rect x="20" y="28" width="200" height="104" rx="18" />
+                    <path d="M72 82h58m-20-20 20 20-20 20" />
+                    <circle cx="166" cy="82" r="22" />
+                  </svg>
+                </div>
+              </article>
+            </section>
+          </section>
+
+          <section class="demo-status" aria-label="Demo status">
+            <span id="runtimeStatus">Booting</span>
+            <span id="cameraStatus">Idle</span>
+            <span id="modelStatus">Not loaded</span>
+            <span id="recognitionStatus">Idle</span>
+          </section>
+        </div>
+
+        <!-- ┌─────────────────────────────────────────────────────┐ -->
+        <!-- │ RIGHT COLUMN = 100% ASL/FP module additions         │ -->
+        <!-- │ Safe to delete this entire <div> to remove ASL/FP.  │ -->
+        <!-- └─────────────────────────────────────────────────────┘ -->
+        <div class="main-grid__right">
+          <section id="composedPanel" class="composed-panel" aria-live="polite">
+            <header class="composed-panel__header">
+              <p class="composed-panel__label">📝 Composed Output(雙模式合成)</p>
+              <div class="composed-panel__controls">
+                <button type="button" onclick="window.composedBackspace()" title="刪除上一個 token / 字母">⌫</button>
+                <button type="button" onclick="window.composedClear()">Clear</button>
+              </div>
+            </header>
+            <p id="composedText" class="composed-panel__text">—</p>
+            <p class="composed-panel__sublabel">WORD 命中 & SPELL commit 自動串接 · YES 切換不會進入 · ⌫ 可刪上一個</p>
+          </section>
+
+          <section id="fpPanel" class="fp-panel fp-panel--compact" aria-live="polite">
+            <header class="fp-panel__header">
+              <p class="fp-panel__label">🔤 Spell</p>
+              <div class="fp-controls">
+                <button type="button" onclick="window.fpInsert(' ')" title="Insert space">␣</button>
+                <button type="button" onclick="window.fpInsert('P')" title="Insert P" class="fp-letter-fallback">P</button>
+                <button type="button" onclick="window.fpBackspace()" title="Backspace">⌫</button>
+                <button type="button" onclick="window.fpClear()" title="Clear">Clear</button>
+              </div>
+            </header>
+            <div class="fp-compact-row">
+              <span id="fpPrev" class="fp-prev">—</span>
+              <span class="fp-arrow">→</span>
+              <span id="fpCurrent" class="fp-current">—</span>
+            </div>
+            <span id="fpBuffer" hidden></span>
+          </section>
+
+          <section id="aslPanel" class="asl-panel" aria-live="polite">
+            <header class="asl-panel__header">
+              <p class="asl-panel__label">🤟 ASL Word</p>
+              <p class="asl-panel__sublabel">250-class classifier</p>
+            </header>
+            <ol id="aslTopList" class="asl-list">
+              <li class="asl-empty">Start camera to begin ...</li>
+            </ol>
+            <p id="aslPanelMeta" class="asl-panel__meta">—</p>
+          </section>
+
+          <!-- WORD MODE: 5 gesture hints -->
+          <section class="hint-card hint-card--word" aria-label="Gesture reference">
+            <header class="hint-card__header">
+              <p class="hint-card__label">💡 Try these gestures</p>
+              <p class="hint-card__sublabel">Mimic the emoji animations</p>
+            </header>
+            <div class="hint-grid">
+              <div class="hint-tile" data-gesture="hello">
+                <div class="hint-emoji-big hint-anim--wave">👋</div>
+                <div class="hint-tile__label">HELLO</div>
+                <div class="hint-tile__desc">Two hands waving</div>
+              </div>
+              <div class="hint-tile" data-gesture="bye">
+                <div class="hint-emoji-big hint-anim--slow-wave">✋</div>
+                <div class="hint-tile__label">BYE</div>
+                <div class="hint-tile__desc">One hand waving</div>
+              </div>
+              <div class="hint-tile" data-gesture="yes">
+                <div class="hint-emoji-big hint-anim--nod">👍</div>
+                <div class="hint-tile__label">YES</div>
+                <div class="hint-tile__desc">Fist nodding<br><b>→ SPELL 模式插空白</b></div>
+              </div>
+              <div class="hint-tile" data-gesture="shhh">
+                <div class="hint-emoji-big hint-anim--shhh">🤫</div>
+                <div class="hint-tile__label">SHHH</div>
+                <div class="hint-tile__desc">食指放嘴<br><b>→ 切換 WORD ↔ SPELL</b></div>
+              </div>
+              <div class="hint-tile" data-gesture="drink">
+                <div class="hint-emoji-big hint-anim--drink">🥤</div>
+                <div class="hint-tile__label">DRINK</div>
+                <div class="hint-tile__desc">C-hand to mouth</div>
+              </div>
+              <div class="hint-tile" data-gesture="listen">
+                <div class="hint-emoji-big hint-anim--listen">👂</div>
+                <div class="hint-tile__label">LISTEN</div>
+                <div class="hint-tile__desc">Hand cup to ear</div>
+              </div>
+              <div class="hint-tile" data-gesture="potty">
+                <div class="hint-emoji-big hint-anim--shake">🚻</div>
+                <div class="hint-tile__label">RESTROOM</div>
+                <div class="hint-tile__desc">T-handshape 拳搖<br><b>→ 廁所場景</b></div>
+              </div>
+              <div class="hint-tile" data-gesture="where">
+                <div class="hint-emoji-big hint-anim--wiggle">👉</div>
+                <div class="hint-tile__label">WHERE</div>
+                <div class="hint-tile__desc">食指朝上快搖</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- SPELL MODE: alphabet reference + sample words to try -->
+          <section class="hint-card hint-card--spell" aria-label="Spelling reference">
+            <header class="hint-card__header">
+              <p class="hint-card__label">🔤 Try spelling these</p>
+              <p class="hint-card__sublabel">Hold each letter 0.5s · ✋ Wave to go back to words</p>
+            </header>
+            <div class="spell-samples">
+              <div class="spell-sample spell-sample--image">
+                <img
+                  src="assets/spell_taipei101.png"
+                  alt="Spell TAIPEI 101 — hand-sign sequence"
+                  class="spell-sample__img"
+                />
+              </div>
+            </div>
+            <script>
+              // Render spell chips on each .spell-sample__chips per data-spell text
+              (function () {
+                function render() {
+                  document.querySelectorAll('.spell-sample__chips').forEach(function (n) {
+                    var s = n.getAttribute('data-spell') || '';
+                    n.innerHTML = s.split('').map(function (ch) {
+                      if (ch === ' ') return '<span class="chip chip--space" aria-hidden="true">␣</span>';
+                      if (ch === '-') return '<span class="chip chip--sep" aria-hidden="true">·</span>';
+                      var cls = /[0-9]/.test(ch) ? ' chip--digit' : '';
+                      return '<span class="chip' + cls + '">' + ch + '</span>';
+                    }).join('');
+                  });
+                }
+                if (document.readyState === 'loading') {
+                  document.addEventListener('DOMContentLoaded', render);
+                } else {
+                  render();
+                }
+              })();
+            </script>
+            <div class="alpha-chart">
+              <p class="alpha-chart__label">📖 Hand shape reference  <span class="alpha-chart__note">⚠️ J / Z require motion (not supported)</span></p>
+              <div class="alpha-chart__img-wrap">
+                <img
+                  src="assets/asl_alphabet_custom.png"
+                  alt="ASL fingerspelling alphabet chart"
+                  class="alpha-chart__img"
+                />
+              </div>
+            </div>
+          </section>
+
+          <!-- Mode switch banner (SPELL ↔ WORD) -->
+          <div class="mode-banner">
+            <div class="mode-banner__mode-word">
+              <span class="mode-banner__label">🤟 WORD MODE</span>
+              <span class="mode-banner__hint">比 🤫 SHHH 切到拼字模式 →</span>
+              <button type="button" class="mode-banner__btn" onclick="window.setDemoMode('spell')">→ Spell</button>
+            </div>
+            <div class="mode-banner__mode-spell">
+              <button type="button" class="mode-banner__btn" onclick="window.setDemoMode('word')">← Back to Words</button>
+              <span class="mode-banner__hint">再比一次 🤫 SHHH 回 WORD · 👍 YES = 空白</span>
+              <span class="mode-banner__label">🔤 SPELL MODE</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- ============== ASL/FP MODULE END ============== -->
+
+      <section class="support-nodes" aria-hidden="true">
+        <button id="exportWindowButton" type="button"></button>
+        <button id="exportSessionButton" type="button"></button>
+        <button id="clearTranscriptButton" type="button"></button>
+        <input id="blendshapeToggle" type="checkbox" />
+        <span id="activityStatus"></span>
+        <span id="confidenceValue"></span>
+        <span id="segmentDurationValue"></span>
+        <span id="recognitionRequestValue"></span>
+        <span id="recognitionWindowValue"></span>
+        <span id="recognitionInFlightValue"></span>
+        <span id="recognitionDecoderValue"></span>
+        <span id="recognitionGlossValue"></span>
+        <span id="recognitionErrorValue"></span>
+        <span id="fpsValue"></span>
+        <span id="latencyValue"></span>
+        <span id="frameSizeValue"></span>
+        <span id="qualityValue"></span>
+        <span id="bufferDepthValue"></span>
+        <span id="featureDimensionValue"></span>
+        <span id="faceCountValue"></span>
+        <span id="poseCountValue"></span>
+        <span id="handCountValue"></span>
+        <button id="refreshBackendDebugButton" type="button"></button>
+        <span id="backendModeValue"></span>
+        <span id="backendModelPathValue"></span>
+        <span id="backendModelExistsValue"></span>
+        <span id="backendLabelsPathValue"></span>
+        <span id="backendLabelsExistsValue"></span>
+        <span id="backendLabelCountValue"></span>
+        <span id="backendTopKValue"></span>
+        <span id="guidanceBanner"></span>
+        <ol id="trackingFeedback"></ol>
+        <ol id="blendshapeList"></ol>
+        <p id="errorMessage"></p>
+        <p id="exportStatusMessage"></p>
+        <div id="reviewAlert" class="review-alert review-alert--hidden"></div>
+        <p id="partialTranscript"></p>
+        <div id="partialAlternativesPanel" class="alternatives-panel alternatives-panel--hidden">
+          <ol id="partialAlternatives"></ol>
+        </div>
+        <p id="reviewQueueSummary"></p>
+        <ol id="finalTranscript"></ol>
+      </section>
+    </main>
+
+    <script type="module" src="../holistic-live/app.js"></script>
+    <script type="module" src="./demo_content.js"></script>
+  </body>
+</html>

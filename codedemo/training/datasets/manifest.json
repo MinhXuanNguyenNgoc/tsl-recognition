@@ -1,0 +1,620 @@
+{
+  "samples": [
+    {
+      "sample_id": "signer-1-1-Taipei101_ (1)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_1",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_1/signer-1-1-Taipei101_ (1)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-1-Taipei101_ (10)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_1",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_1/signer-1-1-Taipei101_ (10)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-1-Taipei101_ (2)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_1",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_1/signer-1-1-Taipei101_ (2)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-1-Taipei101_ (3)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_1",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_1/signer-1-1-Taipei101_ (3)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-1-Taipei101_ (4)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_1",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_1/signer-1-1-Taipei101_ (4)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-1-Taipei101_ (5)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_1",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_1/signer-1-1-Taipei101_ (5)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-1-Taipei101_ (6)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_1",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_1/signer-1-1-Taipei101_ (6)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-1-Taipei101_ (7)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_1",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_1/signer-1-1-Taipei101_ (7)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-1-Taipei101_ (8)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_1",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_1/signer-1-1-Taipei101_ (8)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-1-Taipei101_ (9)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_1",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_1/signer-1-1-Taipei101_ (9)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (1)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (1)-segment-1-my-phone-lost.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (10)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (10)-segment-1-my-phone-lost.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (11)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (11)-segment-1-my-phone-lost.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (12)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (12)-segment-1-my-phone-lost.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (13)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (13)-segment-1-my-phone-lost.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (14)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (14)-segment-1-my-phone-lost.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (15)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (15)-segment-1-my-phone-lost.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (16)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (16)-segment-1-my-phone-lost.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (17)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (17)-segment-1-my-phone-lost.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (18)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (18)-segment-1-my-phone-lost.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (19)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (19)-segment-1-my-phone-lost.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (2)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (2)-segment-1-my-phone-lost.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (20)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (20)-segment-1-my-phone-lost.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (21)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (21)-segment-1-my-phone-lost.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (22)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (22)-segment-1-my-phone-lost.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (23)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (23)-segment-1-my-phone-lost.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (24)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (24)-segment-1-my-phone-lost.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (25)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (25)-segment-1-my-phone-lost.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (26)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (26)-segment-1-my-phone-lost.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (27)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (27)-segment-1-my-phone-lost.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (28)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (28)-segment-1-my-phone-lost.json",
+      "split": "val"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (29)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (29)-segment-1-my-phone-lost.json",
+      "split": "val"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (3)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (3)-segment-1-my-phone-lost.json",
+      "split": "val"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (30)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (30)-segment-1-my-phone-lost.json",
+      "split": "val"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (4)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (4)-segment-1-my-phone-lost.json",
+      "split": "val"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (5)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (5)-segment-1-my-phone-lost.json",
+      "split": "test"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (6)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (6)-segment-1-my-phone-lost.json",
+      "split": "test"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (7)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (7)-segment-1-my-phone-lost.json",
+      "split": "test"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (8)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (8)-segment-1-my-phone-lost.json",
+      "split": "test"
+    },
+    {
+      "sample_id": "signer-1-2_LostPhone (9)-segment-1-my-phone-lost",
+      "signer_id": "signer_1",
+      "gloss": "MY_PHONE_LOST",
+      "source": "captures/signer_1/signer-1-2_LostPhone (9)-segment-1-my-phone-lost.json",
+      "split": "test"
+    },
+    {
+      "sample_id": "signer-1-session-1779851932118-aeqd5p-window-75f-segment-1-where-is-the-restroom",
+      "signer_id": "signer_1",
+      "gloss": "WHERE_IS_THE_RESTROOM",
+      "source": "captures/signer_1/signer-1-session-1779851932118-aeqd5p-window-75f-segment-1-where-is-the-restroom.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779851940075-any7w7-window-55f-segment-1-where-is-the-restroom",
+      "signer_id": "signer_1",
+      "gloss": "WHERE_IS_THE_RESTROOM",
+      "source": "captures/signer_1/signer-1-session-1779851940075-any7w7-window-55f-segment-1-where-is-the-restroom.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779851945628-0svt7e-window-64f-segment-1-where-is-the-restroom",
+      "signer_id": "signer_1",
+      "gloss": "WHERE_IS_THE_RESTROOM",
+      "source": "captures/signer_1/signer-1-session-1779851945628-0svt7e-window-64f-segment-1-where-is-the-restroom.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779851952489-edpqxu-window-59f-segment-1-where-is-the-restroom",
+      "signer_id": "signer_1",
+      "gloss": "WHERE_IS_THE_RESTROOM",
+      "source": "captures/signer_1/signer-1-session-1779851952489-edpqxu-window-59f-segment-1-where-is-the-restroom.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779851959016-7lyayd-window-65f-segment-1-where-is-the-restroom",
+      "signer_id": "signer_1",
+      "gloss": "WHERE_IS_THE_RESTROOM",
+      "source": "captures/signer_1/signer-1-session-1779851959016-7lyayd-window-65f-segment-1-where-is-the-restroom.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779851966273-yqdu7v-window-56f-segment-1-where-is-the-restroom",
+      "signer_id": "signer_1",
+      "gloss": "WHERE_IS_THE_RESTROOM",
+      "source": "captures/signer_1/signer-1-session-1779851966273-yqdu7v-window-56f-segment-1-where-is-the-restroom.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779851972269-9pbb3g-window-62f-segment-1-where-is-the-restroom",
+      "signer_id": "signer_1",
+      "gloss": "WHERE_IS_THE_RESTROOM",
+      "source": "captures/signer_1/signer-1-session-1779851972269-9pbb3g-window-62f-segment-1-where-is-the-restroom.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779851978671-f20a2z-window-49f-segment-1-where-is-the-restroom",
+      "signer_id": "signer_1",
+      "gloss": "WHERE_IS_THE_RESTROOM",
+      "source": "captures/signer_1/signer-1-session-1779851978671-f20a2z-window-49f-segment-1-where-is-the-restroom.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779851984861-zi5wp1-window-61f-segment-1-where-is-the-restroom",
+      "signer_id": "signer_1",
+      "gloss": "WHERE_IS_THE_RESTROOM",
+      "source": "captures/signer_1/signer-1-session-1779851984861-zi5wp1-window-61f-segment-1-where-is-the-restroom.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779851991821-mp34zm-window-58f-segment-1-where-is-the-restroom",
+      "signer_id": "signer_1",
+      "gloss": "WHERE_IS_THE_RESTROOM",
+      "source": "captures/signer_1/signer-1-session-1779851991821-mp34zm-window-58f-segment-1-where-is-the-restroom.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779851998493-ufb5f5-window-60f-segment-1-where-is-the-restroom",
+      "signer_id": "signer_1",
+      "gloss": "WHERE_IS_THE_RESTROOM",
+      "source": "captures/signer_1/signer-1-session-1779851998493-ufb5f5-window-60f-segment-1-where-is-the-restroom.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779852004731-cfxb86-window-69f-segment-1-where-is-the-restroom",
+      "signer_id": "signer_1",
+      "gloss": "WHERE_IS_THE_RESTROOM",
+      "source": "captures/signer_1/signer-1-session-1779852004731-cfxb86-window-69f-segment-1-where-is-the-restroom.json",
+      "split": "val"
+    },
+    {
+      "sample_id": "signer-1-session-1779852011957-dd2233-window-50f-segment-1-where-is-the-restroom",
+      "signer_id": "signer_1",
+      "gloss": "WHERE_IS_THE_RESTROOM",
+      "source": "captures/signer_1/signer-1-session-1779852011957-dd2233-window-50f-segment-1-where-is-the-restroom.json",
+      "split": "val"
+    },
+    {
+      "sample_id": "signer-1-session-1779852018205-cbxwik-window-44f-segment-1-where-is-the-restroom",
+      "signer_id": "signer_1",
+      "gloss": "WHERE_IS_THE_RESTROOM",
+      "source": "captures/signer_1/signer-1-session-1779852018205-cbxwik-window-44f-segment-1-where-is-the-restroom.json",
+      "split": "test"
+    },
+    {
+      "sample_id": "signer-1-session-1779852023980-ismgo2-window-57f-segment-1-where-is-the-restroom",
+      "signer_id": "signer_1",
+      "gloss": "WHERE_IS_THE_RESTROOM",
+      "source": "captures/signer_1/signer-1-session-1779852023980-ismgo2-window-57f-segment-1-where-is-the-restroom.json",
+      "split": "test"
+    },
+    {
+      "sample_id": "signer-1-session-1779852255489-zzlsl7-window-98f-segment-1-cant-exit-the-station",
+      "signer_id": "signer_1",
+      "gloss": "CANT_EXIT_THE_STATION",
+      "source": "captures/signer_1/signer-1-session-1779852255489-zzlsl7-window-98f-segment-1-cant-exit-the-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779852265146-y0pukv-window-76f-segment-1-cant-exit-the-station",
+      "signer_id": "signer_1",
+      "gloss": "CANT_EXIT_THE_STATION",
+      "source": "captures/signer_1/signer-1-session-1779852265146-y0pukv-window-76f-segment-1-cant-exit-the-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779852273101-5ell7e-window-75f-segment-1-cant-exit-the-station",
+      "signer_id": "signer_1",
+      "gloss": "CANT_EXIT_THE_STATION",
+      "source": "captures/signer_1/signer-1-session-1779852273101-5ell7e-window-75f-segment-1-cant-exit-the-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779852281815-17uzj9-window-70f-segment-1-cant-exit-the-station",
+      "signer_id": "signer_1",
+      "gloss": "CANT_EXIT_THE_STATION",
+      "source": "captures/signer_1/signer-1-session-1779852281815-17uzj9-window-70f-segment-1-cant-exit-the-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779852289602-45pkrw-window-59f-segment-1-cant-exit-the-station",
+      "signer_id": "signer_1",
+      "gloss": "CANT_EXIT_THE_STATION",
+      "source": "captures/signer_1/signer-1-session-1779852289602-45pkrw-window-59f-segment-1-cant-exit-the-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779852295921-92k6j3-window-70f-segment-1-cant-exit-the-station",
+      "signer_id": "signer_1",
+      "gloss": "CANT_EXIT_THE_STATION",
+      "source": "captures/signer_1/signer-1-session-1779852295921-92k6j3-window-70f-segment-1-cant-exit-the-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779852303323-yemiy2-window-79f-segment-1-cant-exit-the-station",
+      "signer_id": "signer_1",
+      "gloss": "CANT_EXIT_THE_STATION",
+      "source": "captures/signer_1/signer-1-session-1779852303323-yemiy2-window-79f-segment-1-cant-exit-the-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779852311259-n02jcs-window-66f-segment-1-cant-exit-the-station",
+      "signer_id": "signer_1",
+      "gloss": "CANT_EXIT_THE_STATION",
+      "source": "captures/signer_1/signer-1-session-1779852311259-n02jcs-window-66f-segment-1-cant-exit-the-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779852318956-v7nv4u-window-68f-segment-1-cant-exit-the-station",
+      "signer_id": "signer_1",
+      "gloss": "CANT_EXIT_THE_STATION",
+      "source": "captures/signer_1/signer-1-session-1779852318956-v7nv4u-window-68f-segment-1-cant-exit-the-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779852326511-19moqo-window-62f-segment-1-cant-exit-the-station",
+      "signer_id": "signer_1",
+      "gloss": "CANT_EXIT_THE_STATION",
+      "source": "captures/signer_1/signer-1-session-1779852326511-19moqo-window-62f-segment-1-cant-exit-the-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779852333617-vuqd6v-window-65f-segment-1-cant-exit-the-station",
+      "signer_id": "signer_1",
+      "gloss": "CANT_EXIT_THE_STATION",
+      "source": "captures/signer_1/signer-1-session-1779852333617-vuqd6v-window-65f-segment-1-cant-exit-the-station.json",
+      "split": "train"
+    },
+    {
+      "sample_id": "signer-1-session-1779852339789-mjzi4n-window-62f-segment-1-cant-exit-the-station",
+      "signer_id": "signer_1",
+      "gloss": "CANT_EXIT_THE_STATION",
+      "source": "captures/signer_1/signer-1-session-1779852339789-mjzi4n-window-62f-segment-1-cant-exit-the-station.json",
+      "split": "val"
+    },
+    {
+      "sample_id": "signer-1-session-1779852345992-ldftfk-window-55f-segment-1-cant-exit-the-station",
+      "signer_id": "signer_1",
+      "gloss": "CANT_EXIT_THE_STATION",
+      "source": "captures/signer_1/signer-1-session-1779852345992-ldftfk-window-55f-segment-1-cant-exit-the-station.json",
+      "split": "val"
+    },
+    {
+      "sample_id": "signer-1-session-1779852352189-3hi1ew-window-67f-segment-1-cant-exit-the-station",
+      "signer_id": "signer_1",
+      "gloss": "CANT_EXIT_THE_STATION",
+      "source": "captures/signer_1/signer-1-session-1779852352189-3hi1ew-window-67f-segment-1-cant-exit-the-station.json",
+      "split": "test"
+    },
+    {
+      "sample_id": "signer-1-session-1779852359017-3eje2j-window-76f-segment-1-cant-exit-the-station",
+      "signer_id": "signer_1",
+      "gloss": "CANT_EXIT_THE_STATION",
+      "source": "captures/signer_1/signer-1-session-1779852359017-3eje2j-window-76f-segment-1-cant-exit-the-station.json",
+      "split": "test"
+    },
+    {
+      "sample_id": "signer-2-1-Taipei101_ (1)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_2",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_2/signer-2-1-Taipei101_ (1)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "val"
+    },
+    {
+      "sample_id": "signer-2-1-Taipei101_ (10)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_2",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_2/signer-2-1-Taipei101_ (10)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "val"
+    },
+    {
+      "sample_id": "signer-2-1-Taipei101_ (11)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_2",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_2/signer-2-1-Taipei101_ (11)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "val"
+    },
+    {
+      "sample_id": "signer-2-1-Taipei101_ (12)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_2",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_2/signer-2-1-Taipei101_ (12)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "val"
+    },
+    {
+      "sample_id": "signer-2-1-Taipei101_ (13)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_2",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_2/signer-2-1-Taipei101_ (13)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "val"
+    },
+    {
+      "sample_id": "signer-2-1-Taipei101_ (14)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_2",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_2/signer-2-1-Taipei101_ (14)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "val"
+    },
+    {
+      "sample_id": "signer-2-1-Taipei101_ (15)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_2",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_2/signer-2-1-Taipei101_ (15)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "val"
+    },
+    {
+      "sample_id": "signer-2-1-Taipei101_ (16)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_2",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_2/signer-2-1-Taipei101_ (16)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "val"
+    },
+    {
+      "sample_id": "signer-2-1-Taipei101_ (17)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_2",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_2/signer-2-1-Taipei101_ (17)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "val"
+    },
+    {
+      "sample_id": "signer-2-1-Taipei101_ (18)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_2",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_2/signer-2-1-Taipei101_ (18)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "test"
+    },
+    {
+      "sample_id": "signer-2-1-Taipei101_ (2)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_2",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_2/signer-2-1-Taipei101_ (2)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "test"
+    },
+    {
+      "sample_id": "signer-2-1-Taipei101_ (3)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_2",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_2/signer-2-1-Taipei101_ (3)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "test"
+    },
+    {
+      "sample_id": "signer-2-1-Taipei101_ (4)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_2",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_2/signer-2-1-Taipei101_ (4)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "test"
+    },
+    {
+      "sample_id": "signer-2-1-Taipei101_ (5)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_2",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_2/signer-2-1-Taipei101_ (5)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "test"
+    },
+    {
+      "sample_id": "signer-2-1-Taipei101_ (6)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_2",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_2/signer-2-1-Taipei101_ (6)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "test"
+    },
+    {
+      "sample_id": "signer-2-1-Taipei101_ (7)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_2",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_2/signer-2-1-Taipei101_ (7)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "test"
+    },
+    {
+      "sample_id": "signer-2-1-Taipei101_ (8)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_2",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_2/signer-2-1-Taipei101_ (8)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "test"
+    },
+    {
+      "sample_id": "signer-2-1-Taipei101_ (9)-segment-1-how-to-go-taipei-101-station",
+      "signer_id": "signer_2",
+      "gloss": "HOW_TO_GO_TAIPEI_101_STATION",
+      "source": "captures/signer_2/signer-2-1-Taipei101_ (9)-segment-1-how-to-go-taipei-101-station.json",
+      "split": "test"
+    }
+  ]
+}
