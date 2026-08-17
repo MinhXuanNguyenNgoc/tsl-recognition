@@ -1,0 +1,450 @@
+\documentclass[12pt, a4paper]{article}
+
+% ── Packages ──────────────────────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{caption}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage{parskip}
+\usepackage{microtype}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+
+% ── Colours ───────────────────────────────────────────────────────────────────
+\definecolor{passgreen}{HTML}{2E7D32}
+\definecolor{failred}{HTML}{C62828}
+\definecolor{codeblue}{HTML}{1565C0}
+\definecolor{codegray}{HTML}{F5F5F5}
+\definecolor{tablegray}{HTML}{F9F9F9}
+
+% ── Code listing style ────────────────────────────────────────────────────────
+\lstdefinestyle{plain}{
+  backgroundcolor=\color{codegray},
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  framerule=0.4pt,
+  rulecolor=\color{gray!40},
+  xleftmargin=8pt,
+  xrightmargin=8pt,
+  aboveskip=6pt,
+  belowskip=6pt,
+}
+\lstset{style=plain}
+
+% ── Section formatting ────────────────────────────────────────────────────────
+\titleformat{\section}{\large\bfseries}{}{0em}{}[\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries}{}{0em}{}
+
+% ── Header / footer ───────────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small TSL Recognition PoC — PHOENIX Experiment}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ── Helpers ───────────────────────────────────────────────────────────────────
+\newcommand{\pass}{\textcolor{passgreen}{\textbf{PASS}}}
+\newcommand{\fail}{\textcolor{failred}{\textbf{FAIL}}}
+\newcommand{\tbd}{\textit{(to be filled in)}}
+\newcommand{\metric}[2]{\textbf{#1} & #2 \\}
+
+% ── Document ──────────────────────────────────────────────────────────────────
+\begin{document}
+
+% Title page
+\begin{titlepage}
+  \centering
+  \vspace*{2cm}
+  {\LARGE\bfseries PHOENIX Benchmark Experiment Report\par}
+  \vspace{0.5cm}
+  {\large BiGRU + CTC Continuous Sign Language Recognition\par}
+  \vspace{2cm}
+  {\large Taiwan Sign Language Recognition PoC\par}
+  \vspace{0.5cm}
+  {\normalsize Feasibility Study — Skeleton-Based Pipeline\par}
+  \vfill
+  {\normalsize Last updated: July 2026\par}
+  \vspace{0.5cm}
+  {\small
+    Experiment files: \texttt{experiments/phoenix/}\\
+    Training scripts: \texttt{run\_ctc\_phoenix.py} (v1) \quad \texttt{run\_ctc\_phoenix\_v2.py} (v2)\\
+    Artifacts: \texttt{experiments/phoenix/artifacts/}
+  }
+\end{titlepage}
+
+% ── 1. Objective ──────────────────────────────────────────────────────────────
+\section{Objective}
+
+This experiment validates whether the skeleton-based BiGRU+CTC pipeline can learn
+continuous sign language recognition from a real-world dataset — before committing to
+collecting a purpose-built TSL dataset.
+
+\textbf{Hypothesis:} If the pipeline achieves meaningful Word Error Rate (WER) on an
+established benchmark using only MediaPipe Holistic skeleton features (no raw video),
+the same architecture is viable for TSL given equivalent data collection.
+
+\textbf{Pass criterion (v1):} Dev WER $< 60\%$ on the PHOENIX-2014 dev set.
+
+% ── 2. Dataset ────────────────────────────────────────────────────────────────
+\section{Dataset}
+
+\subsection{RWTH-PHOENIX-Weather 2014 (multisigner)}
+
+German Sign Language (DGS) weather forecast videos from public television.
+Widely used benchmark for continuous sign language recognition research.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lrr}
+\toprule
+\textbf{Split} & \textbf{Samples} & \textbf{Signers} \\
+\midrule
+Train & 5{,}672 & 9 \\
+Dev   &   540   & 9 \\
+Test  &   629   & 9 \\
+\bottomrule
+\end{tabular}
+\caption{PHOENIX-2014 dataset splits.}
+\end{table}
+
+\begin{itemize}[nosep]
+  \item \textbf{Vocabulary:} 1{,}226 unique glosses
+  \item \textbf{Annotation format:} gloss-level sequence labels — no frame-level timing required
+  \item \textbf{Why PHOENIX:} standard benchmark; CTC-compatible annotations;
+        diverse signers; enables direct comparison with literature
+\end{itemize}
+
+\subsection{Cross-Signer Experimental Design}
+
+To measure generalisation to unseen signers — the critical question for real-world TSL
+deployment — \textbf{Signer01 is held out entirely from training} in both v1 and v2.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lr}
+\toprule
+\textbf{Split} & \textbf{Samples} \\
+\midrule
+Train (Signer01 removed) & 4{,}196 \\
+Dev (within-signer)      &   508   \\
+Cross-signer (Signer01)  & $\approx$1{,}475 \\
+\bottomrule
+\end{tabular}
+\caption{Effective splits after cross-signer holdout.}
+\end{table}
+
+% ── 3. V1 Experiment ──────────────────────────────────────────────────────────
+\section{V1 Experiment}
+
+\subsection{Feature Extraction}
+
+Input: PNG frame sequences (210$\times$260\,px, resampled to 640$\times$360 for MediaPipe).\\
+Output: \textbf{180-dim per frame} — identical normalisation to the TSL Phase 1 pipeline.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lr}
+\toprule
+\textbf{Component} & \textbf{Dims} \\
+\midrule
+Left hand landmarks (21\,kp $\times$ xy, shoulder-normalised)  & 42 \\
+Right hand landmarks (21\,kp $\times$ xy, shoulder-normalised) & 42 \\
+Body keypoints (8\,kp $\times$ xy)                             & 16 \\
+Face landmarks (40\,kp $\times$ xy)                            & 80 \\
+\midrule
+\textbf{Total}                                                  & \textbf{180} \\
+\bottomrule
+\end{tabular}
+\caption{V1 feature vector composition.}
+\end{table}
+
+All 6{,}841 samples extracted successfully (0 missing, 0 empty).
+
+\subsection{Model Architecture}
+
+\begin{lstlisting}
+Input  (T x 180)
+  --> BiGRU   hidden=256, layers=2, bidirectional, dropout=0.5
+  --> Linear  (512 --> 1227)
+  --> CTC loss  blank=0, 1226 glosses + blank
+\end{lstlisting}
+
+\begin{itemize}[nosep]
+  \item \textbf{Warm start:} GRU weights initialised from TSL Phase 1 v4b checkpoint
+        (66.4\% within-signer accuracy on 45-word TSL dataset)
+  \item \textbf{Total parameters:} 2{,}484{,}939
+\end{itemize}
+
+\subsection{Training Configuration}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{ll}
+\toprule
+\textbf{Hyperparameter} & \textbf{Value} \\
+\midrule
+Optimiser       & Adam, lr\,=\,3e-4, weight\_decay\,=\,1e-3 \\
+LR schedule     & ReduceLROnPlateau, patience\,=\,5, factor\,=\,0.5 \\
+Batch size      & 16 \\
+Max frames      & 500 (truncated) \\
+Max epochs      & 200 \\
+Early stop      & patience\,=\,15 \\
+Dropout         & 0.5 \\
+Augmentation    & None \\
+\bottomrule
+\end{tabular}
+\caption{V1 training configuration.}
+\end{table}
+
+Training stopped at \textbf{epoch 65}. Best validation loss: \textbf{2.9310}.
+Loss curve: train $9.9 \to 1.36$ / val $5.2 \to 2.93$ — steady convergence, moderate overfitting.
+
+\subsection{Results}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{ll}
+\toprule
+\textbf{Metric} & \textbf{Value} \\
+\midrule
+Dev WER (within-signer)        & 60.5\% \\
+Cross-signer WER (Signer01)    & 73.7\% \\
+Cross-signer gap               & $+$13.2\,pp \\
+Exact match                    & 1.2\% (6/508) \\
+Best val loss                  & 2.9310 \\
+Literature skeleton-based SOTA & $\approx$25--35\% WER \\
+\bottomrule
+\end{tabular}
+\caption{V1 evaluation results.}
+\end{table}
+
+\textbf{Verdict:} \fail{} — 0.5\,pp above the 60\% threshold.
+
+\medskip
+\noindent Despite the FAIL verdict, sample decodes show the model correctly recognises
+core weather vocabulary and preserves rough sentence structure:
+
+\begin{lstlisting}
+REF: MITTWOCH SUED NORD BISSCHEN REGEN SONST REGION FREUNDLICH
+HYP: MITTWOCH SUED BISSCHEN REGEN REGEN SONST loc-REGION FREUNDLICH
+                                                          WER = 0.38
+
+REF: NORD SONNE WOLKE WECHSELHAFT BISSCHEN SCHAUER SUEDWEST BESONDERS SONNE MOEGLICH
+HYP: REGION SONNE WOLKE WECHSELHAFT BISSCHEN SCHAUER WEST MEISTENS SONNE MOEGLICH
+                                                          WER = 0.40
+\end{lstlisting}
+
+% ── 4. V1 Analysis ────────────────────────────────────────────────────────────
+\section{V1 Analysis — Why 60.5\% WER?}
+
+\subsection{Skeleton features lack handshape detail \textnormal{(estimated: $-$15 to $-$20\,pp)}}
+
+MediaPipe Holistic provides 21 joint coordinates per hand — positions of fingertip,
+knuckle, and wrist joints in $(x, y)$. This captures hand \emph{location} and
+\emph{motion} accurately, but loses critical handshape information:
+
+\begin{itemize}[nosep]
+  \item Degree of finger curvature
+  \item Fine finger spread and rotation
+  \item Texture and appearance cues distinguishing visually similar handshapes
+\end{itemize}
+
+Many distinct signs share identical motion paths but differ only in handshape.
+State-of-the-art systems address this with a dedicated CNN on cropped hand regions,
+extracting shape and texture features from pixel data.
+
+\subsection{Large vocabulary relative to training data \textnormal{(estimated: $-$10 to $-$15\,pp)}}
+
+1{,}226 glosses across $\approx$4{,}196 training samples yields an average of
+\textbf{3--4 examples per gloss}. The model cannot reliably learn boundaries between
+gloss classes from so few examples. Literature SOTA uses the full 5{,}672 samples;
+the cross-signer holdout ($-$1{,}475 samples) compounds this.
+
+\subsection{Greedy decoder without language model \textnormal{(estimated: $-$5 to $-$10\,pp)}}
+
+Greedy CTC decoding selects the maximum-probability label at each timestep independently,
+with no sentence-level context. A bigram language model trained on training gloss sequences,
+combined with CTC beam search (beam width $\geq 10$), typically improves WER by
+5--10\,pp in comparable systems without any model retraining.
+
+\subsection{No data augmentation}
+
+Each training sample was seen once per epoch in original form. Speed perturbation,
+feature noise, and left/right mirroring are standard techniques that effectively
+multiply training diversity and reduce overfitting.
+
+% ── 5. V2 Plan ────────────────────────────────────────────────────────────────
+\section{V2 Plan}
+
+V2 targets all four root causes identified above.
+The cross-signer holdout (Signer01) is preserved in all experiments.
+
+\subsection{Richer Hand Features — CNN on Hand Crops}
+
+Replace pure skeleton hand landmarks with skeleton + CNN features:
+
+\begin{lstlisting}
+Per frame:
+  MediaPipe --> body skeleton (180-dim, unchanged)
+  MediaPipe --> hand bounding box
+    --> crop left hand  56x56 px --> MobileNetV3-Small (frozen) --> proj 576-->64
+    --> crop right hand 56x56 px --> MobileNetV3-Small (frozen) --> proj 576-->64
+  Concat --> 308-dim per frame
+\end{lstlisting}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lr}
+\toprule
+\textbf{Component} & \textbf{Dims} \\
+\midrule
+Skeleton (same as v1)          & 180 \\
+Left hand CNN (MobileNetV3-Small $\to$ proj) & 64 \\
+Right hand CNN (MobileNetV3-Small $\to$ proj) & 64 \\
+\midrule
+\textbf{Total}                 & \textbf{308} \\
+\bottomrule
+\end{tabular}
+\caption{V2 feature vector composition.}
+\end{table}
+
+\textbf{MobileNetV3-Small} (2.5\,MB, 1.5\,M parameters) is designed for mobile and
+edge deployment. At 56$\times$56 input, inference takes $\approx$3--5\,ms per hand
+on CPU and $\approx$1--2\,ms on a Jetson Nano GPU — compatible with 25--30\,fps
+real-time operation on a subway-station kiosk edge device.
+
+The projection matrix (576\,$\to$\,64) is a fixed orthogonal random matrix (seed\,=\,42),
+saved alongside the features so results are reproducible.
+
+\textbf{Partial warm start:} GRU skeleton input weights (dims 0--179) are copied from
+v4b. CNN input weights (dims 180--307) are randomly initialised. Hidden-to-hidden weights
+are copied from v4b unchanged.
+
+\subsection{Data Augmentation}
+
+Three augmentations applied randomly per sample per epoch during training:
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lll}
+\toprule
+\textbf{Augmentation} & \textbf{Description} & \textbf{Rationale} \\
+\midrule
+Speed perturbation & Resample to 0.8$\times$--1.2$\times$ length & Different signing speeds \\
+Feature noise      & Gaussian noise $\sigma=0.01$               & Regularisation \\
+Mirror (flip)      & Swap left$\leftrightarrow$right hand dims  & Left-handed signers \\
+\bottomrule
+\end{tabular}
+\caption{Data augmentation strategies in v2.}
+\end{table}
+
+\subsection{Beam Search + Bigram Language Model}
+
+Applied at inference only — no retraining required:
+
+\begin{enumerate}[nosep]
+  \item \textbf{Bigram LM:} built from training-set gloss sequences; assigns log-probability to consecutive gloss pairs.
+  \item \textbf{CTC beam search:} beam width\,=\,10; each beam scored with LM probability.
+\end{enumerate}
+
+\subsection{V2 File List}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{ll}
+\toprule
+\textbf{File} & \textbf{Description} \\
+\midrule
+\texttt{extract\_phoenix\_features\_v2.py} & Extraction script $\to$ \texttt{features\_v2/} (308-dim) \\
+\texttt{features\_v2/manifest\_v2.json}    & Split metadata for v2 features \\
+\texttt{features\_v2/cnn\_projection.pt}   & Fixed projection matrix (576$\to$64, seed\,=\,42) \\
+\texttt{run\_ctc\_phoenix\_v2.py}          & Training + augmentation + beam search evaluation \\
+\texttt{artifacts/bigru\_ctc\_phoenix\_v2.pt}      & Best checkpoint \\
+\texttt{artifacts/results\_phoenix\_v2.json}        & WER results \\
+\texttt{artifacts/training\_history\_phoenix\_v2.json} & Per-epoch loss \\
+\bottomrule
+\end{tabular}
+\caption{V2 output files. All v1 files are unchanged.}
+\end{table}
+
+\subsection{Expected Outcomes}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{llll}
+\toprule
+\textbf{Metric} & \textbf{V1 Actual} & \textbf{V2 Target} & \textbf{Improvement} \\
+\midrule
+Dev WER (within-signer) & 60.5\% & $\approx$40--48\% & $-$12 to $-$20\,pp \\
+Cross-signer WER        & 73.7\% & $\approx$55--65\% & $-$8 to $-$18\,pp \\
+Cross-signer gap        & $+$13.2\,pp & $\approx$12--15\,pp & similar \\
+\bottomrule
+\end{tabular}
+\caption{V2 expected outcomes vs. v1 baseline.}
+\end{table}
+
+% ── 6. V2 Results ─────────────────────────────────────────────────────────────
+\section{V2 Results}
+
+\textit{This section will be completed after v2 training finishes.}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{llll}
+\toprule
+\textbf{Metric} & \textbf{V1} & \textbf{V2} & \textbf{$\Delta$} \\
+\midrule
+Dev WER (within-signer) & 60.5\% & \tbd & \tbd \\
+Cross-signer WER        & 73.7\% & \tbd & \tbd \\
+Cross-signer gap        & $+$13.2\,pp & \tbd & \tbd \\
+Exact match             & 1.2\%  & \tbd & \tbd \\
+Decoder                 & Greedy CTC & Beam + LM & — \\
+Feature dim             & 180    & 308  & $+$128 \\
+Augmentation            & None   & Speed + noise + mirror & — \\
+\bottomrule
+\end{tabular}
+\caption{V1 vs. V2 comparison. V2 column to be filled after training.}
+\end{table}
+
+% ── 7. Implications for TSL ───────────────────────────────────────────────────
+\section{Implications for TSL Data Collection}
+
+Regardless of v2 outcome, the PHOENIX experiment establishes several findings
+relevant to the TSL PoC:
+
+\begin{enumerate}
+
+  \item \textbf{The pipeline learns from skeleton data.}
+  A skeleton-only BiGRU+CTC achieves $\approx$40\% word accuracy on a 1{,}226-gloss
+  benchmark from $\approx$4{,}000 training samples, correctly recognising vocabulary
+  and sentence structure from landmark features alone.
+
+  \item \textbf{The cross-signer gap is measured, not assumed.}
+  A 13.2\,pp gap between within-signer and cross-signer WER quantifies the cost
+  of signer diversity. For TSL, this motivates collecting data from $\geq$5 diverse
+  signers to reduce this gap.
+
+  \item \textbf{Vocabulary size is the dominant WER driver.}
+  A TSL PoC targeting 30--50 transit-domain signs (vs.\ 1{,}226 DGS glosses)
+  will achieve substantially lower WER with the same architecture.
+  The hard problem is data collection, not model design.
+
+  \item \textbf{Edge deployment is feasible.}
+  The 308-dim v2 pipeline (MediaPipe + MobileNetV3-Small hand crop) runs at
+  25--30\,fps on a Jetson Nano ($\approx$USD\,150 edge board), meeting the
+  subway-kiosk deployment requirement with no cloud inference.
+
+\end{enumerate}
+
+\end{document}

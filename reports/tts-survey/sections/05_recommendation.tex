@@ -1,0 +1,136 @@
+\section{Recommendation}
+\label{sec:recommendation}
+
+% ------------------------------------------------------------------
+\subsection{Summary of Key Findings}
+\label{sec:summary}
+% ------------------------------------------------------------------
+
+Four findings from the preceding sections are directly relevant to the adoption
+decision.
+
+\begin{enumerate}[leftmargin=1.5em]
+
+  \item \textbf{No qualifying candidate ships with a Taiwanese Mandarin voice.}
+  All pre-built Chinese voices in the qualifying group were trained on mainland
+  Chinese corpora. Fine-tuning on Taiwanese Mandarin data is a required step
+  regardless of which model is selected.
+
+  \item \textbf{Three gray-area candidates are excluded from the primary
+  recommendation} due to supply-chain concerns --- Tsinghua University
+  co-authorship for MeloTTS and OpenVoice~V2, and a CosyVoice/Alibaba dependency
+  for BreezyVoice. BreezyVoice is the only model in this survey with a ready
+  Taiwanese Mandarin voice; whether it can be adopted is a procurement and legal
+  decision, not a technical one.
+
+  \item \textbf{For edge kiosk deployment, Piper TTS and VITS are the two
+  strongest qualifying candidates.} StyleTTS~2 and Matcha-TTS are not recommended
+  --- StyleTTS~2 due to marginal CPU performance and the absence of a verified
+  ONNX export path, and Matcha-TTS due to the highest fine-tuning burden in the
+  survey with the least Chinese-language precedent.
+
+  \item \textbf{In-house recording is the only viable data source.} Every
+  publicly available Taiwanese Mandarin speech corpus is restricted to
+  non-commercial use. There is no shortcut here.
+
+\end{enumerate}
+
+% ------------------------------------------------------------------
+\subsection{Primary Recommendation}
+\label{sec:primary-rec}
+% ------------------------------------------------------------------
+
+\noindent\textbf{Overview.}
+The recommended approach is to fine-tune a VITS model on in-house Taiwanese
+Mandarin recordings, then export the trained checkpoint to Piper TTS format for
+edge deployment. This two-step path combines VITS's strengths for the development
+phase --- extensive documentation, the largest community of Mandarin fine-tuning
+precedents, and straightforward training tooling --- with Piper's strengths for
+deployment: native ONNX export, small model bundles, and demonstrated real-time
+performance on resource-constrained hardware~\cite{kim2021vits,hansen2022piper}.
+
+If the export step to Piper format introduces unacceptable complexity, a VITS
+model exported directly to ONNX is a sufficient fallback. The quality and edge
+performance will be marginally similar; only the file size and deployment format
+differ.
+
+\medskip
+\noindent\textbf{Recommended steps.}
+
+\begin{enumerate}[leftmargin=1.5em]
+
+  \item Record 2--5~hours of clean speech from one or two native Taiwanese
+  Mandarin speakers covering domain vocabulary (transit announcements, directions,
+  safety notices). Transcribe using Bopomofo or carefully configured pinyin.
+
+  \item Use AISHELL-3~\cite{shi2021aishell3} (Apache~2.0) as a pre-training base
+  to establish general Mandarin phonetics before fine-tuning on in-house
+  recordings.
+
+  \item Fine-tune VITS on the in-house data with a phonemizer configured for
+  Taiwanese Mandarin pronunciation conventions.
+
+  \item Evaluate the fine-tuned voice against representative kiosk sentences.
+  If the target hardware requires the smallest possible footprint or native ONNX
+  inference, convert the trained checkpoint to Piper format using the Piper
+  training scripts~\cite{hansen2022piper}.
+
+\end{enumerate}
+
+% ------------------------------------------------------------------
+\subsection{BreezyVoice as a Reference Benchmark}
+\label{sec:breezyvoice-track}
+% ------------------------------------------------------------------
+
+BreezyVoice~\cite{hsu2025breezyvoice} is the fastest path to a working Taiwanese
+Mandarin voice and is worth running in parallel as a reference point. It can
+produce a usable voice with no additional fine-tuning, making it useful for
+establishing a quality target that the VITS fine-tuned output should aim to match.
+
+However, BreezyVoice depends on CosyVoice (Alibaba), which falls under the
+organization's supply-chain restriction. The recommendation here is to use
+BreezyVoice during development only as a reference voice, and to treat the
+supply-chain question as a separate decision outside the scope of this survey.
+
+% ------------------------------------------------------------------
+\subsection{Pre-Implementation Checks}
+\label{sec:pre-impl}
+% ------------------------------------------------------------------
+
+Two items should be confirmed before implementation begins.
+
+\begin{itemize}[leftmargin=1.5em]
+
+  \item \textbf{Piper TTS license review.} Piper TTS uses \texttt{espeak-ng} as
+  its phonemizer, which is licensed under GPL-3.0. The legal team should confirm
+  whether this dependency affects the commercial license of the kiosk product. If
+  GPL is a constraint, the VITS-only path (MIT license) is the appropriate
+  fallback.
+
+  \item \textbf{BreezyVoice procurement decision.} A separate procurement and
+  legal review is needed if the organization decides to evaluate BreezyVoice for
+  production use, to address the upstream dependency on CosyVoice (Alibaba). This
+  is independent of the technical recommendation above.
+
+\end{itemize}
+
+% ------------------------------------------------------------------
+\subsection{Models Not Recommended}
+\label{sec:not-recommended}
+% ------------------------------------------------------------------
+
+\textbf{StyleTTS~2} is not recommended for a kiosk deployment due to its complex
+multi-component inference pipeline and the absence of a verified ONNX export path.
+It is better suited to server-side synthesis where GPU resources are
+available~\cite{li2023styletts2}.
+
+\textbf{Matcha-TTS} is not recommended for teams with limited ML engineering
+capacity or a short timeline. It has the highest fine-tuning complexity in this
+survey and no precedent for Taiwanese Mandarin adaptation has been
+identified~\cite{mehta2024matcha}.
+
+\textbf{Kokoro-82M} remains a viable secondary option if VITS and Piper TTS are
+ruled out. Its pre-built Chinese voice provides a starting checkpoint, and ONNX
+export is available. The main reservation is the pseudonymous developer identity,
+which creates uncertainty about long-term maintenance and fine-tuning
+documentation.

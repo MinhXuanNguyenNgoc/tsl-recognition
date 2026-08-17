@@ -1,0 +1,63 @@
+\section{Future Work}
+
+The following recommendations are ordered by priority. The first two are blockers
+for productization; the remainder are improvements that can be explored in parallel.
+
+\subsection{Complete LOSO-CV and Diagnose the Cross-Signer Gap}
+
+\textbf{Status:} 1 of 403 folds completed.\\
+\textbf{Estimated effort:} $\sim$137 hours of GPU compute.\\
+\textbf{Instructions:} Open \texttt{experiments/bigru/run\_loso\_cv.ipynb} and
+run cells 1--4. The notebook auto-resumes from the last completed signer.
+
+This experiment is the highest-priority task because it determines what to fix.
+If the gap is caused by a small number of style outliers, targeted data collection
+from those signer profiles would be sufficient. If the gap is uniform across all
+signers, more diverse corpus data or a fundamentally different feature
+representation is needed. Making this decision without LOSO results means
+guessing.
+
+\subsection{Collect TSL Sentence Data and Train Conformer+CTC}
+
+\textbf{Status:} Sentence list ready (\texttt{experiments/phase2\_dataset/sentences.txt},
+102 transit-domain sentences). No recordings yet.\\
+\textbf{Minimum required:} 200 sentences $\times$ 5 diverse signers.
+
+The Conformer+CTC pipeline (established on PHOENIX in Section~3.11) is the
+recommended Phase 2 architecture. The BiGRU v4b encoder weights can be used
+as a warm start for the Conformer encoder, reducing the data needed for initial
+convergence. Diverse signers means individuals who are not professional TSL
+instructors and have not previously participated in corpus recording.
+
+\subsection{Fine-Tune on Signed Vocabulary, Not Spoken Vocabulary}
+
+The current Phase 1 vocabulary was selected for frequency in the existing corpus.
+For the MRT kiosk product, the vocabulary should be curated for the transit domain
+specifically (station names, ticket types, transfer instructions, accessibility
+requests). This curation should involve deaf community members to ensure the
+selected signs reflect everyday usage, not corpus-biased forms.
+
+\subsection{Gloss-to-Chinese Rewriting}
+
+The current pipeline outputs a gloss sequence (e.g., \textit{WANT GO TAIPEI-101
+HOW}). The product requires Traditional Chinese output (\begin{CJK}{UTF8}{bkai}想去台北101怎麼去\end{CJK}). A lightweight
+language model or template-based rewriter for the transit domain would complete
+the end-to-end pipeline. The TTS survey (Section~4.1) recommends Piper+VITS for
+voice output if audio feedback is desired.
+
+\subsection{On-Device Optimization}
+
+The BiGRU v4b model (exported as \texttt{bigru\_phase1\_v4b.onnx}, 7.4 MB) already
+runs comfortably on CPU. However, the Conformer encoder is significantly larger and
+will require quantization (INT8 or FP16) and potential architecture scaling before
+it meets the Jetson Nano latency budget. ONNX Runtime's optimization passes and
+TensorRT conversion are the recommended toolchain for this step.
+
+\subsection{Robustness Evaluation with Real Users}
+
+Before any deployment, the system should be evaluated with real deaf users who
+were not involved in data collection. A protocol of 20+ participants, signing 10
+sentences each from the Phase 2 vocabulary, would provide the first honest estimate
+of real-world performance. This evaluation should be conducted in the target
+environment (kiosk form factor, natural lighting, arm distance from camera) rather
+than in a controlled recording studio.

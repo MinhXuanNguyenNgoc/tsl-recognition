@@ -1,0 +1,149 @@
+\section{Related Whole-Body Pose Estimation Technologies}
+\label{sec:related}
+
+\subsection{Motivation for Looking Beyond YOLO}
+
+Section~\ref{sec:yolo_pose} established that standard YOLO Pose lacks finger and
+facial keypoints, making it insufficient for TSL as-is. The broader question this
+report addresses is whether any landmark extraction solution is better suited to
+TSL than MediaPipe Holistic.
+
+\paragraph{Architectural limitation of MediaPipe Holistic for sign language.}
+MediaPipe Holistic operates as a cascade pipeline: person detection $\to$ body
+pose estimation $\to$ hand region-of-interest (ROI) inferred from wrist position
+via a geometric heuristic $\to$ hand landmarker applied to that ROI. The heuristic
+was designed for hands oriented parallel to the camera, and degrades when hands
+rotate perpendicular --- a pose common in sign language. Independent evaluation
+measured a mean scale error of 30.37\% and rotation error of 32.08\textdegree{}
+under this condition~\cite{moryossef2024mediapipe}, producing inaccurate hand
+landmarks at the extraction step itself.
+
+\paragraph{Alternative approach.}
+DWPose, RTMPose/RTMW, and ViTPose++ use a top-down architecture: a single model
+predicts all 133 keypoints (body, hands, face) in one forward pass, with no
+separate hand ROI heuristic step. This is a fundamental architectural difference,
+not merely an increase in keypoint count.
+
+\paragraph{Implications for feature design.}
+Replacing MediaPipe changes the landmark extraction step and simultaneously opens
+the possibility of redesigning the feature representation. The current 180-dimensional
+feature vector is an empirical choice made under data constraints --- experiment~v3
+showed that increasing from 180 to 360 dimensions degraded accuracy because the
+training data was insufficient to learn the additional features. This is not a hard
+constraint. With a whole-body extractor providing all 133 keypoints, richer feature
+vectors can be explored --- additional z-coordinates, velocity features, or more
+detailed finger representations --- as training data accumulates. The recognition
+model architectures (BiGRU, Conformer+CTC) remain unchanged; input dimensionality
+adjusts with the feature vector. This is an open research direction rather than a
+decision that needs to be made now.
+
+The expected benefit of switching is more accurate hand landmarks under rotated
+hand poses, which would improve the quality of downstream features. This remains
+a hypothesis to be validated experimentally --- no direct TSL benchmark exists at
+the time of writing.
+
+% ---------------------------------------------------------------
+\subsection{DWPose}
+% ---------------------------------------------------------------
+
+DWPose (IDEA Research, ICCV 2023 Workshop~\cite{dwpose2023}) is a whole-body pose
+estimation system built on RTMPose using a two-stage knowledge distillation strategy.
+In the first stage, a large teacher model supervises the student from scratch,
+providing both intermediate features and final logits --- including for keypoints
+that are occluded and therefore not directly observable by the student. In the
+second stage, only the student's head is fine-tuned using self-distillation with
+20\% of the original training time, acting as a plug-and-play improvement step.
+
+The result is a student model smaller than the teacher that achieves higher accuracy:
+whole-body AP improves from 64.8\% (RTMPose-l baseline) to 66.5\%, surpassing even
+the larger RTMPose-x teacher at 65.3\%~\cite{dwpose2023}.
+
+DWPose detects \textbf{133 keypoints}: 18 body joints, 21 keypoints per hand,
+68 facial landmarks, and 5 foot points. License: \textbf{Apache~2.0}. Compared to
+RTMW, DWPose is lighter and faster due to distillation, making it more suitable for
+resource-constrained edge devices. A limitation is that specific edge device
+benchmarks have not been formally published.
+
+% ---------------------------------------------------------------
+\subsection{RTMPose and RTMW}
+% ---------------------------------------------------------------
+
+RTMPose (OpenMMLab) is a family of real-time pose estimation models optimized for
+practical deployment. The whole-body variant \textbf{RTMW}~\cite{rtmw2024} extends
+to \textbf{133 keypoints} and is the first open-source model to exceed 70~AP on
+COCO-WholeBody (RTMW-l: 70.1~AP).
+
+RTMW introduces three architectural improvements over standard RTMPose:
+
+\begin{itemize}
+    \item \textbf{PAFPN} (Part-Aggregation Feature Pyramid Network): improves
+    feature resolution for small body parts such as finger joints and facial
+    landmarks.
+    \item \textbf{HEM} (Hierarchical Encoding Module): encodes features at
+    multiple resolutions before merging, contributing $+$3.5~AP improvement
+    specifically for hand keypoints.
+    \item \textbf{SimCC}: treats coordinate prediction as a classification task
+    over sub-pixel bins rather than heatmap regression, improving stability
+    on difficult poses.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{RTMW model variants --- accuracy and inference speed}
+\begin{tabular}{l|c|c|c|c}
+\toprule
+\textbf{Model} & \textbf{AP (COCO-WB)} & \textbf{AP (hands)} & \textbf{CPU (Intel i7)} & \textbf{TensorRT (T4)} \\
+\midrule
+RTMW-m & ---    & ---   & 130+ FPS & ---  \\
+RTMW-l & 70.1\% & 66.4\% & $\approx$21 FPS (47ms) & Significantly faster \\
+RTMW-x & 70.2\% & ---   & Slower   & ---  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+License: \textbf{Apache~2.0}. ONNX, TensorRT, and TorchScript exports are
+supported via MMDeploy. RTMW-l at $\approx$21~FPS on CPU may be sufficient for
+an offline pipeline; TensorRT on Jetson hardware is expected to improve throughput
+substantially and should be benchmarked.
+
+% ---------------------------------------------------------------
+\subsection{ViTPose and ViTPose++}
+% ---------------------------------------------------------------
+
+ViTPose~\cite{vitpose2022} uses a Vision Transformer (ViT) backbone, achieving the
+highest accuracy in this group: ViTPose-H reaches 80.9~AP on COCO body pose.
+The \textbf{ViTPose++} variant extends to 133 whole-body keypoints. License:
+\textbf{Apache~2.0}.
+
+The ViT architecture captures long-range spatial dependencies between distant
+keypoints --- potentially beneficial for sign language, where hand movement is
+contextually linked to body posture. However, this expressiveness comes at
+computational cost: ViTPose requires GPU acceleration for real-time inference,
+achieving 30--60~FPS on an A10 or L4 GPU depending on variant. CPU-only inference
+is not viable for real-time use.
+
+ViTPose++ is \textbf{not feasible for the current Jetson Nano class edge target}.
+It is included in this report as an accuracy reference ceiling --- if the project
+later has access to stronger hardware (Jetson Orin NX, server-side inference),
+ViTPose++ becomes worth revisiting.
+
+% ---------------------------------------------------------------
+\subsection{Summary}
+% ---------------------------------------------------------------
+
+\begin{table}[H]
+\centering
+\caption{Whole-body solutions compared for TSL landmark extraction}
+\begin{tabularx}{\textwidth}{p{2.4cm}|p{1.6cm}|p{2cm}|p{2.4cm}|p{1.8cm}|X}
+\toprule
+\textbf{Solution} & \textbf{Keypoints} & \textbf{AP (WB)} & \textbf{Edge CPU} & \textbf{License} & \textbf{Assessment} \\
+\midrule
+DWPose    & 133 & 66.5\% & Feasible        & Apache 2.0 & Light, fast; no formal edge benchmark \\
+RTMW-l    & 133 & 70.1\% & $\approx$21 FPS & Apache 2.0 & Best accuracy; TensorRT on Jetson to verify \\
+ViTPose++ & 133 & $\sim$80\%+ & Not feasible & Apache 2.0 & Accuracy reference only; requires GPU \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+DWPose and RTMW are the two primary candidates to compare against MediaPipe Holistic
+in Section~\ref{sec:comparison}. ViTPose++ is retained as an accuracy reference baseline.

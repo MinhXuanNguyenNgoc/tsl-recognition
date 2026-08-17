@@ -1,0 +1,60 @@
+{
+  "signer": "G1C1",
+  "accuracy": 0.6470588235294118,
+  "n_test": 51,
+  "n_words": 10,
+  "best_val_acc": 0.6953950147866498,
+  "epochs_run": 70,
+  "per_word": {
+    "BEFORE": {
+      "acc": 1.0,
+      "n": 3,
+      "correct": 3
+    },
+    "CAN": {
+      "acc": 0.75,
+      "n": 12,
+      "correct": 9
+    },
+    "FRIEND": {
+      "acc": 0.0,
+      "n": 3,
+      "correct": 0
+    },
+    "IF": {
+      "acc": 0.0,
+      "n": 3,
+      "correct": 0
+    },
+    "NOW": {
+      "acc": 1.0,
+      "n": 3,
+      "correct": 3
+    },
+    "SELF": {
+      "acc": 1.0,
+      "n": 12,
+      "correct": 12
+    },
+    "TELL": {
+      "acc": 1.0,
+      "n": 3,
+      "correct": 3
+    },
+    "THEY": {
+      "acc": 0.5,
+      "n": 6,
+      "correct": 3
+    },
+    "WANT": {
+      "acc": 0.0,
+      "n": 3,
+      "correct": 0
+    },
+    "YOU": {
+      "acc": 0.0,
+      "n": 3,
+      "correct": 0
+    }
+  }
+}

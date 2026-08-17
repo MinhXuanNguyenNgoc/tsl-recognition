@@ -1,0 +1,194 @@
+\section{Comparison with MediaPipe Holistic}
+\label{sec:comparison}
+
+% ---------------------------------------------------------------
+\subsection{Comparison Criteria}
+% ---------------------------------------------------------------
+
+The central question this section addresses is: \textit{is there a keypoint extraction
+solution better suited to TSL recognition than MediaPipe Holistic?}
+
+To answer this, MediaPipe Holistic is evaluated against DWPose, RTMW, and ViTPose++
+across five criteria: keypoint coverage, hand landmark quality, edge device performance,
+software licence, and integration readiness. YOLO Pose (17-keypoint body-only variant)
+is included in the coverage table as a reference point but is excluded from all
+subsequent criteria, as the absence of finger and face keypoints makes it unsuitable
+for TSL regardless of other properties (see Section~\ref{sec:yolo_pose}).
+
+\textbf{Important caveat.} All comparisons in this section are based on published
+specifications and benchmark results from the original papers. No experiment has been
+conducted directly on TSL data. Statements about landmark quality under sign language
+conditions are inferences from architecture and existing error measurements, not
+empirical results.
+
+% ---------------------------------------------------------------
+\subsection{Keypoint Coverage}
+% ---------------------------------------------------------------
+
+\begin{table}[H]
+\centering
+\caption{Keypoint coverage by solution}
+\label{tab:keypoint_coverage}
+\begin{tabularx}{\textwidth}{p{2.8cm}|p{1.4cm}|p{1.6cm}|p{1.4cm}|p{1.4cm}|X}
+\toprule
+\textbf{Solution} & \textbf{Body} & \textbf{Per hand} & \textbf{Face} & \textbf{Total} & \textbf{Notes} \\
+\midrule
+MediaPipe Holistic & 33 & 21 & 468 & 543 & Cascade pipeline; full face mesh \\
+DWPose             & 18 & 21 & 68  & 133 & Includes 5 foot points \\
+RTMW               & 18 & 21 & 68  & 133 & Includes 5 foot points \\
+ViTPose++          & 17 & 21 & 68  & 133 & GPU required \\
+YOLO Pose          & 17 & ---  & ---  & 17  & \textbf{No fingers or face --- insufficient} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The most notable difference is in facial landmarks: MediaPipe Holistic uses a
+468-point face mesh, whereas the whole-body alternatives use 68 points covering
+the face contour, eyebrows, eyes, nose, and mouth outline. Hand resolution is
+identical across all four whole-body solutions at 21 keypoints per hand.
+
+For sign language, the non-manual markers of primary relevance are mouthing, eyebrow
+configuration, and mouth shape --- features that 68 facial landmarks already cover.
+Whether the additional 400 MediaPipe face points provide useful signal for TSL
+recognition has not been tested directly.
+
+% ---------------------------------------------------------------
+\subsection{Hand Landmark Quality}
+% ---------------------------------------------------------------
+
+Hand landmark quality is the most consequential criterion for TSL recognition, because
+handshape and finger configuration are the primary articulators of lexical signs.
+
+\paragraph{MediaPipe Holistic.}
+MediaPipe Holistic operates as a cascade pipeline: the body pose model estimates the
+wrist position, which is then used via a geometric heuristic to determine a hand
+crop region, and the hand landmarker runs on that crop. This heuristic assumes the
+hand is oriented roughly parallel to the camera plane. When the hand rotates
+perpendicular to the camera --- a pose common in sign language when producing
+palm-facing or side-facing handshapes --- the assumption breaks down.
+Moryossef~\cite{moryossef2024mediapipe} measured a mean scale error of
+\textbf{30.37\%} and a mean rotation error of \textbf{32.08\textdegree{}} under
+this condition, resulting in miscropped hand regions and inaccurate landmark
+estimates downstream.
+
+\paragraph{DWPose and RTMW.}
+DWPose~\cite{dwpose2023} and RTMW~\cite{rtmw2024} use a top-down architecture: a
+single model predicts all 133 keypoints, including all finger joints, directly from
+the full image in one forward pass. There is no separate hand ROI step, and therefore
+no opportunity for a geometric heuristic error to propagate into landmark estimation.
+In principle, this makes them more robust to rotated hand poses.
+
+This theoretical advantage has not been validated on TSL data. The scale and rotation
+errors reported by Moryossef~\cite{moryossef2024mediapipe} may contribute to the
+cross-signer accuracy gap observed in Phase~1 experiments, but this remains a
+hypothesis. Confirming it requires an ablation study: re-extracting existing TSL
+clips with DWPose or RTMW, retraining the classifier, and comparing accuracy.
+
+% ---------------------------------------------------------------
+\subsection{Edge Device Performance}
+% ---------------------------------------------------------------
+
+The target deployment hardware is a Jetson Nano class embedded device without a
+high-performance GPU.
+
+MediaPipe Holistic runs well on CPU and embedded hardware: Google has optimised
+it across multiple platforms. This is its clearest performance advantage.
+
+RTMW offers two variants. The lightweight variant (RTMW-m) runs at over 130~FPS on
+a standard CPU; the full variant (RTMW-l) achieves approximately 21~frames per
+second on CPU~\cite{rtmw2024}, which is workable for a pipeline that does not require
+strict real-time throughput. Both can likely run faster on Jetson hardware with
+optimised deployment, but no published benchmark exists for that configuration.
+
+DWPose is lighter than RTMW-l owing to its distillation design~\cite{dwpose2023},
+but similarly lacks a formal Jetson benchmark.
+
+ViTPose++ requires a high-end GPU for real-time inference and is not suitable for the
+target hardware.
+
+\begin{table}[H]
+\centering
+\caption{Edge performance summary}
+\label{tab:edge_perf}
+\begin{tabularx}{\textwidth}{p{2.8cm}|p{2.8cm}|p{2.4cm}|X}
+\toprule
+\textbf{Solution} & \textbf{CPU (x86)} & \textbf{Jetson} & \textbf{Notes} \\
+\midrule
+MediaPipe Holistic & Well above 30 FPS  & Supported       & Google-optimised across platforms \\
+DWPose             & Feasible           & Not benchmarked & Lighter than RTMW-l \\
+RTMW-m             & 130$+$ FPS         & Not benchmarked & Lightweight variant \\
+RTMW-l             & $\approx$21 FPS    & Not benchmarked & Full variant; optimised deployment available \\
+ViTPose++          & Not viable         & Not viable      & Requires A10/L4 class GPU \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------
+\subsection{Licence}
+% ---------------------------------------------------------------
+
+Licence terms are identical across all whole-body candidates: MediaPipe (Apache~2.0),
+DWPose (Apache~2.0), RTMW (Apache~2.0), and ViTPose++ (Apache~2.0). Licence is not
+a differentiating factor for this comparison.
+
+YOLO Pose is distributed under AGPL-3.0, which requires commercial deployments to
+either open-source the product or obtain a paid Enterprise licence from
+Ultralytics~\cite{ultralytics_license}. This is an additional reason to exclude
+YOLO Pose, beyond its lack of finger and face keypoints.
+
+% ---------------------------------------------------------------
+\subsection{Integration Readiness}
+% ---------------------------------------------------------------
+
+\paragraph{MediaPipe Holistic.}
+The existing \texttt{codedemo/} system uses MediaPipe HolisticLandmarker via a
+WebAssembly runtime running directly in the browser. The full extraction pipeline
+--- camera capture, in-browser inference, per-frame feature vector construction,
+and streaming to the backend --- is already implemented and tested. MediaPipe is
+the only candidate that supports browser-native inference.
+
+\paragraph{DWPose and RTMW.}
+Both solutions are Python-only with no browser or WebAssembly runtime. Adopting
+either as the live extraction backend would require replacing the browser-side
+pipeline with a server-side Python process that receives raw video frames and
+returns landmark features. This is a meaningful architectural change for the demo
+system.
+
+For a research experiment, however, the scope is narrower: re-extracting existing
+TSL clips offline using a Python script does not require changing the demo pipeline
+at all. The two decisions --- running a validation experiment versus migrating the
+demo --- are independent. A validation experiment should come first; demo migration
+should only follow if the experiment confirms a meaningful accuracy improvement.
+
+% ---------------------------------------------------------------
+\subsection{Summary}
+% ---------------------------------------------------------------
+
+\begin{table}[H]
+\centering
+\caption{Summary comparison across all criteria}
+\label{tab:comparison_summary}
+\begin{tabularx}{\textwidth}{p{2.8cm}|p{1.8cm}|p{2.4cm}|p{1.8cm}|p{1.4cm}|X}
+\toprule
+\textbf{Solution} & \textbf{Hand kp} & \textbf{Hand quality} & \textbf{Edge CPU} & \textbf{Licence} & \textbf{Browser} \\
+\midrule
+MediaPipe Holistic & 21/hand & Cascade ROI heuristic & Excellent    & Apache 2.0 & Yes \\
+DWPose             & 21/hand & Top-down (no heuristic) & Feasible   & Apache 2.0 & No  \\
+RTMW-l             & 21/hand & Top-down (no heuristic) & $\approx$21 FPS & Apache 2.0 & No  \\
+ViTPose++          & 21/hand & Top-down (no heuristic) & Not viable & Apache 2.0 & No  \\
+YOLO Pose          & None    & N/A                    & Fast         & AGPL-3.0   & No  \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+MediaPipe Holistic remains the most practical choice at the current project stage:
+it is the only solution with browser support, it is already integrated into the
+pipeline, and it has the strongest documented edge performance. Its known weakness
+is the ROI heuristic that degrades under rotated hand poses --- a condition frequent
+in sign language.
+
+DWPose and RTMW are the candidates worth investigating if hand landmark quality
+turns out to be a meaningful bottleneck. Both provide the same hand keypoint
+resolution as MediaPipe, eliminate the ROI heuristic step, and carry permissive
+licences. They are not recommended as an immediate replacement; the appropriate
+next step is the ablation experiment described in Section~\ref{sec:tsl_eval}.

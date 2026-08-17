@@ -1,0 +1,224 @@
+\section{Technical Assessment}
+\label{sec:assessment}
+
+This section evaluates the eight candidate systems across the dimensions most
+relevant to deployment: whether a ready-to-use Chinese voice is available, how
+well each system runs on edge CPU hardware, the supply-chain status, and what
+it would take to support Taiwanese Mandarin.
+
+% ------------------------------------------------------------------
+\subsection{Candidate Comparison}
+\label{sec:comparison-overview}
+% ------------------------------------------------------------------
+
+Table~\ref{tab:comparison} summarises each candidate against five criteria.
+Cell background colour indicates status:
+\colorbox{green!20}{green} for favourable;
+\colorbox{orange!20}{orange} for a partial result or unresolved concern;
+\colorbox{red!15}{red} for a significant risk or disqualifying factor.
+
+\begin{table}[H]
+\centering
+\caption{Candidate comparison across five criteria.}
+\label{tab:comparison}
+\small
+\renewcommand{\arraystretch}{1.7}
+{\setlength{\tabcolsep}{4pt}%
+\setlength{\aboverulesep}{0pt}%
+\setlength{\belowrulesep}{0pt}%
+\begin{tabularx}{\textwidth}{p{2.0cm} p{1.9cm} p{1.3cm} p{1.3cm} X p{3.0cm}}
+\toprule
+\textbf{Model} &
+\textbf{Chinese Voice} &
+\textbf{TW Mandarin} &
+\textbf{CPU Kiosk} &
+\textbf{Fine-tuning} &
+\textbf{Supply Chain} \\
+\midrule
+
+VITS &
+\cellcolor{orange!20}No &
+\cellcolor{orange!20}No &
+\cellcolor{green!20}Yes &
+\cellcolor{red!15}No Chinese voice --- full training needed &
+\cellcolor{green!20}Clean (MIT) \\
+
+StyleTTS~2 &
+\cellcolor{orange!20}No &
+\cellcolor{orange!20}No &
+\cellcolor{orange!20}Marginal &
+\cellcolor{red!15}No Chinese voice --- full training needed &
+\cellcolor{green!20}Clean (MIT) \\
+
+Kokoro-82M\textsuperscript{\dag} &
+\cellcolor{orange!20}Yes (mainland) &
+\cellcolor{orange!20}No &
+\cellcolor{green!20}Yes &
+\cellcolor{orange!20}Mainland accent --- TW fine-tune needed &
+\cellcolor{orange!20}Unverified origin \\
+
+Matcha-TTS &
+\cellcolor{orange!20}No &
+\cellcolor{orange!20}No &
+\cellcolor{green!20}Yes &
+\cellcolor{red!15}No Chinese voice --- high-effort training needed &
+\cellcolor{green!20}Clean (MIT) \\
+
+Piper TTS &
+\cellcolor{orange!20}Yes (mainland) &
+\cellcolor{orange!20}No &
+\cellcolor{green!20}Yes &
+\cellcolor{orange!20}Mainland accent --- TW fine-tune needed &
+\cellcolor{orange!20}GPL --- review needed \\
+
+MeloTTS\textsuperscript{*} &
+\cellcolor{orange!20}Yes (mainland) &
+\cellcolor{orange!20}No &
+\cellcolor{green!20}Yes &
+\cellcolor{orange!20}Mainland accent --- TW fine-tune needed &
+\cellcolor{red!15}Tsinghua co-authors \\
+
+OpenVoice~V2\textsuperscript{*} &
+\cellcolor{orange!20}Yes (mainland) &
+\cellcolor{orange!20}No &
+\cellcolor{orange!20}Unclear &
+\cellcolor{orange!20}Mainland accent --- TW fine-tune needed &
+\cellcolor{red!15}Tsinghua co-authors \\
+
+BreezyVoice\textsuperscript{*} &
+\cellcolor{green!20}Yes (TW) &
+\cellcolor{green!20}Yes &
+\cellcolor{orange!20}Unclear &
+\cellcolor{green!20}Not needed &
+\cellcolor{red!15}CosyVoice\slash{}Alibaba \\
+
+\bottomrule
+\end{tabularx}}
+
+\vspace{6pt}
+\begin{minipage}{\linewidth}
+{\footnotesize
+\textsuperscript{\dag}~Kokoro-82M meets the license and technical criteria but
+its developer identity is pseudonymous; origin cannot be independently verified.\\[2pt]
+\textsuperscript{*}~Gray-area candidates: included for completeness but carry
+supply-chain concerns that require a policy decision before use.}
+\end{minipage}
+\end{table}
+
+% ------------------------------------------------------------------
+\subsection{Chinese Language Support}
+\label{sec:chinese-support}
+% ------------------------------------------------------------------
+
+\noindent\textbf{Overview.}
+Of the eight candidates, five ship with a Chinese-language voice that requires no
+additional training. All five, however, were trained on mainland Chinese speech
+corpora and carry a mainland Mandarin accent. No qualifying candidate has a voice
+tuned to Taiwanese Mandarin.
+
+BreezyVoice is the only exception in the entire survey --- the only system trained
+on a Taiwanese Mandarin corpus, with Bopomofo phoneme input. But its CosyVoice
+dependency makes it likely to be blocked under the organization's procurement
+policy. The practical result: regardless of which qualifying candidate is chosen,
+a fine-tuning step on Taiwanese Mandarin data will be needed.
+
+\medskip
+\noindent\textbf{Technical details.}
+The main technical difference between the models with a pre-built Chinese voice is
+how well they handle polyphone disambiguation --- characters that change
+pronunciation depending on context.
+
+\begin{itemize}[leftmargin=1.5em]
+
+  \item \textbf{Kokoro-82M} includes a Chinese speaker in its default voice set,
+  trained on mainland data. Details of its Chinese language frontend are not
+  publicly documented.
+
+  \item \textbf{Piper TTS} provides pre-built \texttt{zh\_CN} voices in its
+  public repository. All available voices carry a mainland accent.
+
+  \item \textbf{MeloTTS} (gray-area) uses a BERT-based text encoder to resolve
+  polyphonic characters before synthesis --- a technical advantage over VITS and
+  Piper for ambiguous Chinese text.
+
+  \item \textbf{BreezyVoice} (gray-area) accepts Bopomofo as phoneme input, the
+  standard phonetic system used in Taiwan, and is the only model whose training
+  data included Taiwanese Mandarin speakers.
+
+  \item \textbf{VITS, StyleTTS~2, and Matcha-TTS} do not ship with a Chinese
+  voice. All three can learn Chinese phonetics given appropriate training data, and
+  external projects have successfully trained Mandarin voices on VITS and
+  StyleTTS~2. Matcha-TTS has less published precedent, which adds implementation
+  risk.
+
+\end{itemize}
+
+% ------------------------------------------------------------------
+\subsection{Edge Deployment Feasibility}
+\label{sec:edge-deployment}
+% ------------------------------------------------------------------
+
+\noindent\textbf{Overview.}
+A transit kiosk requires speech synthesis to run in real time on CPU-only
+hardware. Of the five qualifying candidates, three meet this clearly: Piper TTS,
+VITS, and Kokoro-82M. StyleTTS~2 is the weakest edge option. Matcha-TTS sits in
+the middle --- real-time synthesis is achievable, but depends on limiting the
+number of solver steps.
+
+\medskip
+\noindent\textbf{Technical details.}
+
+\begin{itemize}[leftmargin=1.5em]
+
+  \item \textbf{Piper TTS} was designed specifically for resource-constrained
+  devices. The smallest voice bundles are around 15~MB; mid-quality bundles around
+  60~MB. Real-time synthesis has been demonstrated on a Raspberry Pi~4. Models
+  export to ONNX natively.
+
+  \item \textbf{VITS} runs efficiently on CPU. On standard x86 hardware, one
+  second of speech takes around 60--100~ms to generate (real-time factor
+  0.06--0.1). The model is approximately 83~MB and supports ONNX export.
+
+  \item \textbf{Kokoro-82M} is similar to VITS in parameter count. An ONNX
+  export is available. Community reports confirm real-time CPU performance on
+  standard laptops, but no formal benchmark on kiosk hardware has been published.
+
+  \item \textbf{Matcha-TTS} uses a differential equation solver at inference:
+  more steps give better quality at the cost of speed. At two to four steps,
+  real-time CPU synthesis is achievable according to the original paper. The
+  optimal step count for a specific deployment needs empirical tuning.
+
+  \item \textbf{StyleTTS~2} is the least suitable qualifying candidate for edge
+  use. Its pipeline includes a style-diffusion module and a HiFi-GAN vocoder,
+  both of which add computational cost. No verified ONNX export exists. Longer
+  sentences on CPU may not run in real time.
+
+  \item \textbf{OpenVoice~V2 and BreezyVoice} (gray-area) have no published
+  benchmarks on edge hardware. Both include extra components that add inference
+  overhead. Edge feasibility must be treated as unconfirmed.
+
+\end{itemize}
+
+% ------------------------------------------------------------------
+\subsection{Ecosystem and Maintenance}
+\label{sec:ecosystem}
+% ------------------------------------------------------------------
+
+Long-term viability depends not just on current performance but on whether the
+upstream project will stay active.
+
+Piper TTS is maintained by Nabu Casa (the company behind Home Assistant) with a
+clear release cadence. VITS has a broad ecosystem of forks and derivative
+projects, with extensive community documentation for Mandarin and Japanese voices.
+Both are well-positioned for long-term use.
+
+Kokoro-82M has grown quickly since its December 2024 release, but the pseudonymous
+developer and absence of any formal organization are risk factors for long-term
+support. StyleTTS~2 and Matcha-TTS are primarily academic releases --- repositories
+are stable but commit activity has slowed since the initial publications.
+Integrating either means the adopting team takes on most of the ongoing
+maintenance.
+
+Among the gray-area candidates, all three repositories are actively developed ---
+but the supply-chain concerns are a practical barrier regardless of repository
+health.

@@ -1,0 +1,185 @@
+\section{Fine-Tuning Path for Taiwanese Mandarin}
+\label{sec:finetuning}
+
+Section~\ref{sec:assessment} established that no qualifying candidate ships with
+a Taiwanese Mandarin voice. Fine-tuning is therefore a required step regardless
+of which model is selected. This section explains what fine-tuning involves in
+practice, what training data is available, how the candidates compare in terms of
+effort, and what the recommended path looks like.
+
+% ------------------------------------------------------------------
+\subsection{What Fine-Tuning Involves}
+\label{sec:finetuning-overview}
+% ------------------------------------------------------------------
+
+\noindent\textbf{Overview.}
+Fine-tuning a TTS model for a new accent means providing it with recorded speech
+from a target speaker and letting it adjust its internal parameters to match that
+speaker's voice, pronunciation, and rhythm. The process has three parts: preparing
+the audio data, converting text transcripts into a format the model can process,
+and running the training itself.
+
+\medskip
+\noindent\textbf{Technical details.}
+
+\begin{itemize}[leftmargin=1.5em]
+
+  \item \textbf{Audio data.} Recordings need to be clean (low background noise),
+  consistently sampled, and paired with accurate transcripts. For a single-speaker
+  voice at acceptable quality, around 1--2~hours of audio is a practical minimum;
+  5--10~hours produces noticeably more natural output.
+
+  \item \textbf{Phonemization.} TTS models do not consume raw text --- they
+  consume phoneme sequences. Mainland Chinese systems typically use pinyin, while
+  Taiwan uses Bopomofo (\textit{zh\`{u}y\={i}n f\'{u}h\`{a}o}). Beyond the
+  alphabet difference, some characters are pronounced differently in Taiwan than
+  on the mainland. A phonemizer that does not account for Taiwanese conventions
+  will produce systematic pronunciation errors. BreezyVoice addresses this by
+  accepting Bopomofo directly~\cite{hsu2025breezyvoice}; most other systems rely
+  on pinyin-based tools such as \texttt{pypinyin} or \texttt{espeak-ng}, which
+  default to mainland conventions and need extra configuration for Taiwanese
+  Mandarin.
+
+  \item \textbf{Training.} The most common approach is to start from a pre-trained
+  checkpoint and continue training on the target-speaker data. This is faster and
+  more data-efficient than training from scratch. When no suitable Chinese
+  checkpoint exists, training must start from a multilingual or general-purpose
+  checkpoint, which increases the data and compute requirement.
+
+\end{itemize}
+
+% ------------------------------------------------------------------
+\subsection{Available Training Data}
+\label{sec:training-data}
+% ------------------------------------------------------------------
+
+\noindent\textbf{Overview.}
+Every publicly available Taiwanese Mandarin speech corpus is restricted to
+non-commercial use. In-house recording is therefore not just the most practical
+path --- it is the only viable one for a commercial deployment. The only
+commercial-licensed dataset available is AISHELL-3, which covers mainland
+Chinese speakers and can only serve as a pre-training base.
+
+\medskip
+\noindent\textbf{Technical details.}
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{AISHELL-3}~\cite{shi2021aishell3} contains 85~hours of
+  studio-quality Mandarin speech from 218~speakers, released under Apache~2.0.
+  It is the only dataset in this survey with both a commercial license and
+  sufficient scale for TTS pre-training. All speakers are from mainland China,
+  so a model trained only on AISHELL-3 will carry a mainland accent. Its role
+  is as a pre-training base --- providing a general Mandarin phonetic foundation
+  before fine-tuning on Taiwanese Mandarin target data.
+
+  \item \textbf{Formosa Speech in the Wild}~\cite{liao2020formosa,
+  liao2020formosa_challenge} is a naturalistic Taiwanese Mandarin corpus
+  collected from radio broadcasts in Taiwan --- the only academically published
+  corpus with genuine Taiwanese Mandarin speech. It is released under a
+  non-commercial use only license and therefore cannot be used in a commercial
+  product.
+
+  \item \textbf{FormoSpeech (Hugging Face)} hosts Taiwanese Mandarin datasets
+  under CC~BY-NC~4.0 --- non-commercial only. Also excluded from consideration.
+
+  \item \textbf{In-house recording} is the only viable path for this project.
+  Recording 2--5~hours of clean speech from one or two native Taiwanese Mandarin
+  speakers in a controlled acoustic environment gives full control over license,
+  speaker identity, and domain vocabulary (transit announcements, directions,
+  safety notices). This is well-precedented for single-speaker TTS fine-tuning
+  with VITS and related architectures.
+\end{itemize}
+
+% ------------------------------------------------------------------
+\subsection{Fine-Tuning Effort by Model}
+\label{sec:finetuning-effort}
+% ------------------------------------------------------------------
+
+The five qualifying candidates differ substantially in how much engineering work
+fine-tuning requires. Table~\ref{tab:finetuning-effort} summarises the key
+factors.
+
+\begin{table}[H]
+\centering
+\caption{Fine-tuning effort comparison for qualifying candidates.}
+\label{tab:finetuning-effort}
+\small
+\renewcommand{\arraystretch}{1.4}
+{\setlength{\tabcolsep}{5pt}
+\begin{tabularx}{\textwidth}{p{2.4cm} p{2.0cm} X p{4.0cm}}
+\toprule
+\textbf{Model} & \textbf{Effort} & \textbf{Main advantage} & \textbf{Main difficulty} \\
+\midrule
+VITS            & Moderate        & Extensive documentation; many Mandarin precedents     & Phonemizer must be configured for Taiwanese conventions \\
+Piper TTS       & Moderate--High  & Edge-optimized output; native ONNX                    & Requires VITS training followed by Piper export conversion \\
+Kokoro-82M      & Moderate--High  & Pre-built Chinese voice as starting point             & No official fine-tuning documentation; pseudonymous developer \\
+StyleTTS~2      & High            & Style conditioning may reduce data requirement        & Many components to fine-tune; limited Chinese precedent \\
+Matcha-TTS      & Very high       & High output quality at sufficient solver steps        & No Chinese fine-tuning precedent; complex training setup \\
+\bottomrule
+\end{tabularx}}
+\end{table}
+
+\begin{itemize}[leftmargin=1.5em]
+
+  \item \textbf{VITS}~\cite{kim2021vits} has the largest body of documented
+  Mandarin fine-tuning experience, with multiple publicly available guides and
+  derivative projects. Fine-tuning from a pre-trained checkpoint on 2--3~hours
+  of target-speaker data typically takes one to two days of GPU compute to reach
+  acceptable quality. ONNX export is supported.
+
+  \item \textbf{Piper TTS}~\cite{hansen2022piper} uses the same VITS core but
+  adds a conversion step to package the trained model in Piper's deployment
+  format. The extra step adds pipeline complexity, but the result inherits
+  Piper's edge optimizations directly.
+
+  \item \textbf{Kokoro-82M} has a pre-built Chinese voice that could serve as a
+  starting checkpoint for Taiwanese Mandarin fine-tuning. However, no official
+  fine-tuning guide has been published, and the pseudonymous developer means
+  community support may be inconsistent.
+
+  \item \textbf{StyleTTS~2}~\cite{li2023styletts2} involves fine-tuning multiple
+  components: the style encoder, the acoustic decoder, and the HiFi-GAN vocoder.
+  The style conditioning mechanism is theoretically advantageous, but the overall
+  setup is more complex and there is limited precedent specifically for Taiwanese
+  Mandarin.
+
+  \item \textbf{Matcha-TTS}~\cite{mehta2024matcha} carries the highest
+  fine-tuning burden. The flow-matching architecture requires a well-configured
+  ODE solver alongside the acoustic model, and the duration predictor must also
+  be adapted. No published Mandarin fine-tuning guide has been found for
+  Matcha-TTS.
+
+\end{itemize}
+
+% ------------------------------------------------------------------
+\subsection{Recommended Implementation Path}
+\label{sec:recommended-path}
+% ------------------------------------------------------------------
+
+Based on the analysis above, the following four-step path offers the best balance
+of feasibility, output quality, and edge deployment compatibility.
+
+\begin{enumerate}[leftmargin=1.5em]
+
+  \item \textbf{Record in-house data.} Engage one or two native Taiwanese Mandarin
+  speakers to record 2--5~hours of domain-relevant speech in a controlled acoustic
+  environment. Transcribe using Bopomofo or carefully configured pinyin. This step
+  is non-negotiable --- no suitable public dataset with a commercial license exists.
+
+  \item \textbf{Pre-train on AISHELL-3.} Use AISHELL-3~\cite{shi2021aishell3} to
+  give the model a general Mandarin phonetic foundation before fine-tuning on the
+  in-house data. This reduces the quantity of in-house recordings required to reach
+  acceptable quality.
+
+  \item \textbf{Fine-tune VITS on in-house data.} VITS is the recommended base
+  due to its documentation depth, community support, and proven track record for
+  Mandarin fine-tuning. Configure the phonemizer for Taiwanese Mandarin
+  pronunciation before training.
+
+  \item \textbf{Evaluate and optionally export to Piper.} Test the fine-tuned
+  voice against representative kiosk sentences covering transit vocabulary. If the
+  target hardware requires the smallest possible footprint or native ONNX
+  inference, convert the trained checkpoint to Piper format using the Piper
+  training scripts~\cite{hansen2022piper}.
+
+\end{enumerate}

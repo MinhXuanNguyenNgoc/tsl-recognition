@@ -1,0 +1,43 @@
+\section{Recommendation}
+\label{sec:recommendation}
+
+% ---------------------------------------------------------------
+\subsection{Overall Recommendation}
+% ---------------------------------------------------------------
+
+MediaPipe Holistic should be retained as the landmark extraction solution at the
+current project stage.
+
+The practical case is straightforward: it is the only solution that runs natively
+in the browser, it is already integrated into the pipeline, and its edge performance
+is well-documented. Switching to DWPose or RTMW would require rewriting the
+extraction pipeline --- work that is only justified if there is evidence that
+landmark quality is a meaningful bottleneck.
+
+That evidence does not currently exist. Phase~1 results show a cross-signer accuracy
+gap of 21.5 percentage points, but the error patterns --- confusion among pronoun
+signs, accuracy drops on short signs and signs with few training samples --- point
+toward data diversity as the primary cause rather than landmark quality. The ROI
+heuristic in MediaPipe is a real architectural weakness, but its actual effect on
+TSL accuracy has not been measured.
+
+% ---------------------------------------------------------------
+\subsection{Conditions for Reconsideration}
+% ---------------------------------------------------------------
+
+DWPose or RTMW become worth considering if the ablation experiment described in
+Section~\ref{sec:tsl_eval} shows a meaningful accuracy improvement when their
+landmarks replace MediaPipe landmarks on the same TSL dataset.
+
+A cross-signer accuracy improvement of at least \textbf{5 percentage points} above
+the MediaPipe baseline (44.9\% from Phase~1) is proposed as the threshold for
+initiating pipeline migration. An improvement below this level would suggest the
+bottleneck lies elsewhere.
+
+If the ablation confirms a meaningful improvement, RTMW-l is the preferred candidate
+over DWPose: it achieves higher accuracy on COCO-WholeBody (70.1\% AP versus 66.5\%)
+and supports optimised deployment via MMDeploy, which is relevant for Jetson Nano
+targets. DWPose remains a fallback if RTMW-l proves too slow on the target hardware.
+ViTPose++ is not recommended at any stage due to its GPU requirement.
+
+

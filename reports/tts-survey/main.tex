@@ -1,0 +1,82 @@
+\documentclass[12pt, a4paper]{article}
+
+% --- Encoding & Language ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{CJKutf8}
+
+% --- Layout ---
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+
+% --- Tables ---
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{array}
+
+% --- Graphics & Color ---
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+
+% --- Hyperlinks ---
+\usepackage[
+  colorlinks=true,
+  linkcolor=blue!70!black,
+  citecolor=green!50!black,
+  urlcolor=blue!70!black
+]{hyperref}
+
+% --- Bibliography ---
+\usepackage[
+  backend=biber,
+  style=ieee,
+  sorting=none,
+  maxbibnames=6
+]{biblatex}
+\addbibresource{references.bib}
+
+% --- Misc ---
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{caption}
+
+% --- Prevent overfull hboxes from long technical words ---
+\setlength{\emergencystretch}{2em}
+
+% ---------------------------------------------------------------
+\title{%
+  \textbf{Open-Source Text-to-Speech Technologies:}\\
+  A Survey of Non-Chinese-Developed Solutions\\
+  for Traditional Chinese / Taiwanese Mandarin
+}
+\author{TSL Recognition Project --- Internal Research Report}
+\date{July 2026}
+% ---------------------------------------------------------------
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+\newpage
+
+\input{sections/01_introduction}
+\newpage
+
+\input{sections/02_candidates}
+\newpage
+
+\input{sections/03_assessment}
+\newpage
+
+\input{sections/04_finetuning}
+\newpage
+
+\input{sections/05_recommendation}
+\newpage
+
+\printbibliography[heading=bibintoc, title={References}]
+
+\end{document}

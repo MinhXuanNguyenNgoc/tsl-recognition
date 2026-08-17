@@ -1,0 +1,78 @@
+\section{YOLO-Based Pose Estimation}
+\label{sec:yolo_pose}
+
+\subsection{YOLO Pose: Architecture and Keypoints}
+
+Pose estimation models in the YOLO family --- YOLOv8-Pose, YOLO11-Pose, and the
+most recent YOLO26-Pose released in September 2025 --- detect both a person bounding
+box and \textbf{17 keypoints following the COCO standard}: nose, eyes, ears,
+shoulders, elbows, wrists, hips, knees, and ankles~\cite{ultralytics_pose}. This
+keypoint set has remained unchanged across YOLO versions, as it was designed for
+general-purpose human body pose estimation.
+
+\paragraph{Fundamental limitation for TSL.}
+The 17 COCO keypoints include neither finger joints nor facial landmarks. Sign
+language recognition depends directly on hand shape (handshape) and on facial
+expressions that carry grammatical information. Both are entirely absent from
+standard YOLO Pose output. This is an architectural constraint --- it cannot be
+addressed by fine-tuning on the same output structure.
+
+\subsection{YOLO Hand Keypoint Model}
+
+Ultralytics provides a separate hand keypoint model trained on a dataset of 26,768
+images, annotated with \textbf{21 keypoints per hand} (wrist plus four points per
+finger for all five fingers)~\cite{ultralytics_hand}. This model enables fine-grained
+finger tracking suitable for gesture recognition applications.
+
+However, the model detects hands only --- no body joints, no facial landmarks. To
+cover the full feature set required for TSL (hands, body, and face), at least three
+separate models would need to run simultaneously in a cascade pipeline. This
+significantly increases latency and system complexity, which is particularly
+problematic on edge devices.
+
+\subsection{YOLO in Sign Language Recognition Literature}
+
+Two distinct uses of YOLO appear in the sign language recognition literature, and
+they are frequently conflated:
+
+\paragraph{Direction 1 --- YOLO as an RGB object detector.}
+The majority of published work using YOLO for sign language does \emph{not} use
+YOLO for skeleton extraction. Instead, YOLO is used to \textbf{detect bounding
+boxes} around hand or sign regions in RGB frames, which are then classified.
+Studies such as SLR-YOLO~\cite{jia2024slryolo} and related work report accuracy
+in the range of 90--99\% on isolated sign datasets using this approach. However,
+inference runs on raw RGB frames, requiring GPU-class hardware for real-time
+performance --- incompatible with the edge device constraint of this project.
+
+\paragraph{Direction 2 --- YOLO Pose as a skeleton extractor.}
+No published study has been found that uses YOLO's 17-keypoint skeleton for
+continuous sign language recognition (CSLR). The reason is straightforward: the
+COCO keypoint set is insufficient to represent sign language.
+
+\subsection{License}
+
+All Ultralytics YOLO models are distributed under the \textbf{AGPL-3.0}
+license~\cite{ultralytics_license}. Commercial deployment requires either
+open-sourcing the entire product under AGPL-3.0, or purchasing a paid Enterprise
+License from Ultralytics. This is a significant constraint for a commercial
+kiosk product.
+
+\subsection{Summary}
+
+\begin{table}[H]
+\centering
+\caption{YOLO-based solutions evaluated for TSL landmark extraction}
+\begin{tabularx}{\textwidth}{p{4cm} p{2.2cm} p{1.6cm} p{1.6cm} p{2cm} p{2cm}}
+\toprule
+\textbf{Solution} & \textbf{Keypoints} & \textbf{Fingers} & \textbf{Face} & \textbf{Modality} & \textbf{License} \\
+\midrule
+YOLO Pose (v8/v11/v26) & 17 (body) & No & No & Skeleton & AGPL-3.0 \\
+YOLO Hand Keypoint     & 21 (hand only) & Yes & No & Skeleton & AGPL-3.0 \\
+YOLO object detector (SLR papers) & --- & --- & --- & RGB & AGPL-3.0 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Standard YOLO Pose does not provide a single whole-body solution suitable for TSL.
+A cascade of multiple models could cover the required keypoints but is impractical
+on edge hardware. Dedicated whole-body solutions are evaluated in Section~\ref{sec:related}.

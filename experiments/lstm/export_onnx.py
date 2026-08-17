@@ -61,7 +61,7 @@ def export():
     print("To use with codedemo backend:")
     print(f'  $env:HOLISTIC_RECOGNIZER_MODE = "model"')
     print(f'  $env:HOLISTIC_MODEL_PATH      = "{onnx_path.resolve()}"')
-    print(f'  $env:HOLISTIC_LABELS_PATH     = "M:\\ForClaudePipeline\\codedemo\\training\\artifacts\\labels.txt"')
+    print(f'  $env:HOLISTIC_LABELS_PATH     = "M:\\tsl-recognition\\codedemo\\training\\artifacts\\labels.txt"')
     print(f'  py -3.11 .\\tools\\holistic_demo.py')
 
 

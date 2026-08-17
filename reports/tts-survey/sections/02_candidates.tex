@@ -1,0 +1,470 @@
+\section{Candidate Survey}
+\label{sec:candidates}
+
+This section goes through every open-source TTS system considered during the
+survey, evaluates each one against the license and origin requirements, and
+explains what each system actually is and what it can do. The goal is to give
+both technical and non-technical readers enough information to follow the
+reasoning.
+
+The screening criteria are:
+
+\begin{itemize}
+    \item \textbf{Open-source:} code is publicly available.
+    \item \textbf{Commercial license:} permits use in a commercial product
+          without a fee (MIT, Apache~2.0, or equivalent).
+    \item \textbf{Non-Chinese origin:} not primarily developed by an
+          organization in the People's Republic of China.
+    \item \textbf{Chinese language support:} can produce Mandarin Chinese
+          speech, either with existing weights or through fine-tuning.
+    \item \textbf{Offline and self-hosted:} no mandatory cloud API at runtime.
+    \item \textbf{Edge-suitable:} small enough to run on a low-power kiosk
+          device without a dedicated GPU.
+\end{itemize}
+
+% ===============================================================
+\subsection{Qualifying Candidates}
+\label{subsec:qualifying}
+% ===============================================================
+
+The five systems below pass all screening criteria without ambiguity.
+Kokoro-82M is included here because it meets the license and technical
+requirements, but its developer's origin is unknown --- see
+Section~\ref{subsec:unverifiable}.
+
+% ---------------------------------------------------------------
+\subsubsection{VITS}
+\label{sssec:vits}
+% ---------------------------------------------------------------
+
+\noindent\textbf{Overview.}
+VITS is a speech synthesis system developed by Kakao Enterprise in South Korea,
+published at ICML~2021 \cite{kim2021vits}. It does not include a pre-trained
+Chinese voice, but it is the underlying architecture behind most Chinese TTS
+systems in wide use today --- including MeloTTS, OpenVoice, and Piper. Adding a
+Chinese voice requires training on a Chinese speech dataset, which is a
+well-documented process with many published examples. The license is MIT.
+
+\noindent\textbf{Technical details.}
+VITS is a single-stage, end-to-end model that combines a variational autoencoder
+with adversarial training, generating a waveform directly from text in one pass.
+A normalizing flow component allows the model to vary its output naturally --- the
+same sentence will sound slightly different each time, the way a human speaker
+would. At ICML~2021, VITS achieved a Mean Opinion Score (MOS) higher than all
+publicly available systems on the LJSpeech benchmark. The model has approximately
+83~million parameters and runs with a real-time factor of around 0.06--0.1 on a standard
+CPU. ONNX export is supported.
+
+\medskip
+\noindent
+\begin{tabular}{ll}
+\textbf{Organization:} & Kakao Enterprise, South Korea \\
+\textbf{License:}      & MIT \\
+\textbf{Published:}    & ICML 2021 \cite{kim2021vits} \\
+\end{tabular}
+
+% ---------------------------------------------------------------
+\subsubsection{StyleTTS~2}
+\label{sssec:styletts2}
+% ---------------------------------------------------------------
+
+\noindent\textbf{Overview.}
+StyleTTS~2 was developed at Columbia University and published at NeurIPS~2023
+\cite{li2023styletts2}. It is one of the few TTS systems that has been
+independently verified to match or exceed the quality of a real human voice in
+blind listening tests. Like VITS, it does not include a pre-trained Chinese voice,
+but the architecture supports Chinese and adding one follows established
+procedures. The license is MIT.
+
+\noindent\textbf{Technical details.}
+StyleTTS~2 treats speaking style --- timbre, rhythm, pitch, and pacing --- as a
+continuous variable modelled by a lightweight diffusion process. A large pre-trained
+speech language model (WavLM, alongside HuBERT and Wav2Vec~2.0) serves as a discriminator during training, giving
+the synthesizer a richer notion of what natural speech sounds like. At NeurIPS~2023,
+StyleTTS~2 achieved a Comparative MOS (CMOS) of $+0.28$ compared to ground truth
+on the single-speaker LJSpeech benchmark (statistically surpassing human recordings)
+and $-0.02$ on the multi-speaker VCTK benchmark (statistically indistinguishable
+from human). The official pre-trained weights cover English only, but a multilingual
+PL-BERT encoder supports 14~languages including Chinese, making the architecture
+ready for Chinese fine-tuning without structural changes. Kokoro-82M
+(Section~\ref{sssec:kokoro}) is a lighter derivative of this architecture.
+
+\medskip
+\noindent
+\begin{tabular}{ll}
+\textbf{Organization:} & Columbia University, USA \\
+\textbf{License:}      & MIT \\
+\textbf{Published:}    & NeurIPS 2023 \cite{li2023styletts2} \\
+\end{tabular}
+
+% ---------------------------------------------------------------
+\subsubsection{Kokoro-82M}
+\label{sssec:kokoro}
+% ---------------------------------------------------------------
+
+\noindent\textbf{Overview.}
+Kokoro-82M was released in December 2024 by a developer known only as
+``hexgrad.'' No organizational affiliation, country, or real identity has been
+disclosed through any public channel. Origin concerns aside, Kokoro has the best
+quality-to-size ratio of any model in this survey. It supports Mandarin Chinese,
+runs in real time on a CPU, and carries an Apache~2.0 license. In the week of its
+release, it reached the top position on the TTS Spaces Arena --- a community-run
+blind evaluation --- and now records more than ten million downloads per month.
+
+\noindent\textbf{Technical details.}
+Kokoro is built on the StyleTTS~2 architecture, trimmed to 82~million parameters.
+Compared to StyleTTS~2, it removes the style diffusion step at inference time
+while retaining a phoneme encoder, which makes it faster than a full StyleTTS~2
+deployment. A
+Mandarin-optimised variant (\texttt{Kokoro-82M-v1.1-zh}) is available. No formal
+MOS evaluation has been published. Community activity includes 49~fine-tuned
+variants and 53~quantised versions; an ONNX build is available.
+
+\medskip
+\noindent
+\begin{tabular}{ll}
+\textbf{Organization:} & Unknown (pseudonymous developer ``hexgrad'') \\
+\textbf{License:}      & Apache 2.0 \\
+\textbf{Released:}     & December 2024 \cite{hexgrad2024kokoro} \\
+\end{tabular}
+
+% ---------------------------------------------------------------
+\subsubsection{Matcha-TTS}
+\label{sssec:matcha}
+% ---------------------------------------------------------------
+
+\noindent\textbf{Overview.}
+Matcha-TTS was developed at KTH Royal Institute of Technology in Sweden and
+published at ICASSP~2024 \cite{mehta2024matcha}. It is well-suited for low-power
+devices because it generates speech in fewer computational steps than older
+diffusion-based systems. It does not support Chinese out of the box and would
+require a full retraining on a Chinese corpus --- the highest adaptation effort
+among all qualifying candidates. The license is MIT.
+
+\noindent\textbf{Technical details.}
+Matcha-TTS uses an encoder-decoder architecture trained with Optimal Transport
+Conditional Flow Matching (OT-CFM). Rather than the many small denoising steps
+used in standard diffusion models, OT-CFM finds a direct path from noise to the
+target audio, reducing the number of steps needed at inference. At ICASSP~2024,
+Matcha-TTS achieved the highest MOS in a listening test against Grad-TTS,
+FastSpeech~2, and VITS. The real-time factor is approximately 0.2 on CPU.
+Official pre-trained weights cover English only; no Chinese model is provided by
+the authors.
+
+\medskip
+\noindent
+\begin{tabular}{ll}
+\textbf{Organization:} & KTH Royal Institute of Technology, Sweden \\
+\textbf{License:}      & MIT \\
+\textbf{Published:}    & ICASSP 2024 \cite{mehta2024matcha} \\
+\end{tabular}
+
+% ---------------------------------------------------------------
+\subsubsection{Piper TTS}
+\label{sssec:piper}
+% ---------------------------------------------------------------
+
+\noindent\textbf{Overview.}
+Piper TTS was developed by Michael Hansen as part of the Rhasspy open-source
+voice-assistant project and is the lightest system in this survey by a significant
+margin \cite{hansen2022piper}. It runs in real time on a Raspberry Pi~4 and
+includes a pre-trained Mandarin Chinese voice. However, the licensing situation
+changed in October~2025: the original MIT-licensed repository was archived and is
+no longer maintained. The actively maintained fork uses GPL-3.0, which requires
+any commercial product that includes it to also release its own source code. Legal
+review is needed before Piper is used in a commercial product.
+
+\noindent\textbf{Technical details.}
+Piper exports a VITS model to ONNX and runs it through a C++ ONNX Runtime
+backend. Model size ranges from approximately 15~MB to 60~MB depending on quality
+level. The real-time factor is approximately 0.2 on CPU. Mandarin Chinese is among
+the supported languages. The original repository (\texttt{rhasspy/piper}, MIT) was
+archived in October~2025; the GPL-3.0 fork (\texttt{OHF-Voice/piper1-gpl}) is
+under active development; \texttt{piper-plus} preserves MIT compatibility but has
+no designated maintainer.
+
+\medskip
+\noindent
+\begin{tabular}{ll}
+\textbf{Organization:} & Rhasspy project (open-source community, non-Chinese) \\
+\textbf{License:}      & MIT (archived) / GPL-3.0 (active fork) \\
+\textbf{First released:} & 2022 \cite{hansen2022piper} \\
+\end{tabular}
+
+% ===============================================================
+\subsection{Gray-Area Candidates}
+\label{subsec:grayarea}
+% ===============================================================
+
+The three systems below have acceptable licenses but each raises a supply-chain
+concern that this report cannot resolve on its own. A policy decision is needed
+before any of them can be approved or rejected.
+
+% ---------------------------------------------------------------
+\subsubsection{MeloTTS}
+\label{sssec:melotts}
+% ---------------------------------------------------------------
+
+\noindent\textbf{Overview.}
+MeloTTS is a multilingual speech synthesis library released in 2024 under an MIT
+license \cite{qin2024melotts}. It includes a ready-to-use Chinese speaker model
+that supports mixed Chinese-English input and runs fast enough for real-time CPU
+inference. Intel has integrated it into their OpenVINO optimization toolkit, which
+is a reasonable signal of production readiness.
+
+The concern is authorship: two of the three authors are researchers at Tsinghua
+University in Beijing, while the third is at MIT. The company that released the
+model --- MyShell --- is registered in Canada. Whether the Tsinghua co-authorship
+is enough to trigger the non-Chinese-origin restriction is a decision for the
+product team, not something this report can settle.
+
+\noindent\textbf{Technical details.}
+MeloTTS is built on VITS2 and Bert-VITS2. A BERT language model processes the
+input text before passing it to the synthesis network, which improves naturalness
+--- particularly for Chinese characters that have more than one valid pronunciation
+depending on context. No formal academic paper or independent listening-test
+evaluation has been published.
+
+\medskip
+\noindent
+\begin{tabular}{ll}
+\textbf{Organization:} & MyShell (Canada) + MIT + Tsinghua University (PRC) \\
+\textbf{License:}      & MIT \\
+\textbf{Released:}     & 2024 \cite{qin2024melotts} \\
+\end{tabular}
+
+% ---------------------------------------------------------------
+\subsubsection{OpenVoice~V2}
+\label{sssec:openvoice}
+% ---------------------------------------------------------------
+
+\noindent\textbf{Overview.}
+OpenVoice~V2 comes from the same team as MeloTTS and carries the same Tsinghua
+co-authorship concern \cite{qin2023openvoice}. The key distinction is that
+OpenVoice is primarily a voice-cloning system: it generates speech that matches
+the tone and style of a short reference audio clip. For a kiosk that speaks with
+a fixed, preset voice this is not a technical barrier --- a default reference file
+is prepared once at deployment --- but it is worth knowing that voice cloning is
+the intended use case, not neutral TTS. The license has been MIT since April 2024.
+
+\noindent\textbf{Technical details.}
+OpenVoice is built on VITS and adds a tone-color extractor that captures speaker
+characteristics from a reference audio clip and transfers them to the synthesized
+output. Version~2 supports multiple languages natively, including Chinese.
+
+\medskip
+\noindent
+\begin{tabular}{ll}
+\textbf{Organization:} & MyShell (Canada) + MIT + Tsinghua University (PRC) \\
+\textbf{License:}      & MIT (from April 2024) \\
+\textbf{Released:}     & 2023--2024 \cite{qin2023openvoice} \\
+\end{tabular}
+
+% ---------------------------------------------------------------
+\subsubsection{BreezyVoice}
+\label{sssec:breezyvoice}
+% ---------------------------------------------------------------
+
+\noindent\textbf{Overview.}
+BreezyVoice is the only system in this entire survey designed specifically for
+Taiwanese Mandarin \cite{hsu2025breezyvoice}. It was developed by MediaTek
+Research --- the research arm of MediaTek, a semiconductor company headquartered
+in Hsinchu, Taiwan. The model accepts Bopomofo phonetic input
+(\textit{zh\`{u}y\={i}n f\'{u}h\`{a}o}), which gives precise control over how
+each character is pronounced --- particularly useful for place names and characters
+with multiple valid readings.
+
+The supply-chain issue is at the architecture level: BreezyVoice was built by
+fine-tuning CosyVoice, a model released by Alibaba's Tongyi Lab. The model weights
+carry a direct upstream dependency on a Chinese AI system, regardless of where
+MediaTek Research is located.
+
+\noindent\textbf{Technical details.}
+BreezyVoice inherits the CosyVoice pipeline: a speech tokenizer converts input
+audio to discrete tokens; a language model decodes a target sequence; a
+flow-matching module converts those predictions to mel-spectrograms; and HiFi-GAN
+produces the final waveform. A Bopomofo-based grapheme-to-phoneme module handles
+Taiwanese Mandarin pronunciation disambiguation. Edge deployment suitability has
+not been officially benchmarked; the CosyVoice base is not optimised for
+lightweight inference.
+
+\medskip
+\noindent
+\begin{tabular}{ll}
+\textbf{Organization:} & MediaTek Research, Taiwan \\
+\textbf{License:}      & Apache 2.0 \\
+\textbf{Published:}    & arXiv January 2025 \cite{hsu2025breezyvoice} \\
+\end{tabular}
+
+% ===============================================================
+\subsection{Unverifiable Origin}
+\label{subsec:unverifiable}
+% ===============================================================
+
+\textbf{Kokoro-82M (hexgrad).}
+The developer operates exclusively under the pseudonym ``hexgrad'' and has not
+disclosed any name, organization, or country through any public channel ---
+including the model's GitHub repository and Hugging Face page. The architecture
+comes from StyleTTS~2 (Columbia University, USA) and the license is Apache~2.0,
+but supply-chain compliance cannot be confirmed without knowing who built the
+model. Kokoro-82M appears in Section~\ref{subsec:qualifying} because it meets all
+technical and license criteria, but it cannot be formally approved without more
+information about the developer.
+
+% ===============================================================
+\subsection{Excluded Models}
+\label{subsec:excluded}
+% ===============================================================
+
+Table~\ref{tab:excluded} lists systems that were considered but did not pass the
+screening criteria. The most common reasons are Chinese organizational origin and
+non-commercial licensing.
+
+\begin{table}[H]
+\centering
+\caption{Models excluded from consideration and the reason for exclusion.}
+\label{tab:excluded}
+\begin{tabularx}{\textwidth}{p{3.2cm} p{4.6cm} X}
+\toprule
+\textbf{Model} & \textbf{Developer} & \textbf{Reason for Exclusion} \\
+\midrule
+Coqui TTS / XTTS~v2
+  & Coqui Inc.\ (dissolved Jan.\ 2024)
+  & Non-commercial license (Coqui Public Model License~1.0). The company that
+    issued commercial licenses no longer exists. \\
+\addlinespace
+F5-TTS
+  & X-LANCE Lab, Shanghai Jiao Tong University
+  & Chinese institutional origin. Weights are CC-BY-NC (non-commercial).
+    Both criteria fail. \\
+\addlinespace
+CosyVoice
+  & Alibaba Tongyi Lab
+  & Chinese organizational origin. \\
+\addlinespace
+ChatTTS
+  & Chinese developer (2noise)
+  & Chinese organizational origin. \\
+\addlinespace
+EmotiVoice
+  & NetEase Youdao
+  & Chinese organizational origin. \\
+\addlinespace
+Fish Speech
+  & Fish Audio
+  & CC-BY-NC-SA~4.0 license (non-commercial).
+    Developer is likely Chinese-origin. \\
+\addlinespace
+Bark
+  & Suno AI (USA)
+  & Not edge-suitable: autoregressive transformer requiring 8--12~GB VRAM; no
+    compact ONNX export available. Synthesis takes 5--15~seconds per sentence
+    even on GPU, ruling out real-time CPU kiosk use. \\
+\addlinespace
+Parler-TTS
+  & Hugging Face
+  & No Chinese language support. Model sizes (880M and 2.2B parameters) are
+    too large for practical edge deployment. \\
+\addlinespace
+NaturalSpeech~2/3
+  & Microsoft Research Asia (Beijing)
+  & Research papers only; no production-ready open weights available.
+    Development is centred in Beijing. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ===============================================================
+\subsection{Available Training Data for Taiwanese Mandarin}
+\label{subsec:datasets}
+% ===============================================================
+
+Fine-tuning any model for Taiwanese Mandarin requires speech recordings from
+Taiwanese Mandarin speakers. This section covers the publicly available options.
+
+% ---------------------------------------------------------------
+\subsubsection{AISHELL-3}
+\label{sssec:aishell3}
+% ---------------------------------------------------------------
+
+\noindent\textbf{Overview.}
+AISHELL-3 is the only dataset in this survey that is both publicly downloadable
+and carries a commercial-use license \cite{shi2021aishell3}. It contains 85~hours
+of studio-quality Mandarin speech from 218~speakers, released under Apache~2.0.
+The limitation is that all speakers are from mainland China --- a model trained
+only on AISHELL-3 would carry a mainland accent, not a Taiwanese one. Its
+practical role is as a pre-training base: establishing general Mandarin phonetics
+before fine-tuning on Taiwanese Mandarin target data.
+
+\noindent\textbf{Note on origin.}
+AISHELL-3 was developed by Beijing Shell Shell Technology Co., Ltd., a Chinese
+company. This is a training dataset, not a model, but the origin is noted for
+completeness.
+
+% ---------------------------------------------------------------
+\subsubsection{Formosa Speech in the Wild}
+\label{sssec:formosa}
+% ---------------------------------------------------------------
+
+\noindent\textbf{Overview.}
+Formosa Speech in the Wild is the only academically published corpus of genuine
+Taiwanese Mandarin speech found in this survey
+\cite{liao2020formosa,liao2020formosa_challenge}. Audio was collected from real
+radio broadcasts in Taiwan, making it natural and multi-speaker --- the kind of
+data that reflects how Taiwanese Mandarin actually sounds in everyday use. This
+corpus was used as an evaluation benchmark in the BreezyVoice paper. However,
+it is released under a non-commercial use only license and therefore cannot be
+used in a commercial product. It is documented here for completeness, but is
+not a usable training resource for this project.
+
+% ---------------------------------------------------------------
+\subsubsection{FormoSpeech (Hugging Face)}
+\label{sssec:formospeech_hf}
+% ---------------------------------------------------------------
+
+\noindent\textbf{Overview.}
+FormoSpeech is a Hugging Face organization hosting 36~datasets covering Taiwanese
+Mandarin, Hokkien, Hakka, and several indigenous languages of Taiwan. All datasets
+are released under CC~BY-NC~4.0, which does not allow commercial use. It is noted
+here to avoid confusion with the Formosa Speech in the Wild corpus above.
+
+% ---------------------------------------------------------------
+\subsubsection{Summary}
+\label{sssec:dataset_summary}
+% ---------------------------------------------------------------
+
+No publicly available Taiwanese Mandarin speech dataset permits commercial use.
+Table~\ref{tab:datasets} summarises the situation.
+
+\begin{table}[H]
+\centering
+\caption{Taiwanese Mandarin training data: availability and commercial use.}
+\label{tab:datasets}
+\begin{tabularx}{\textwidth}{p{4.5cm} X p{2.2cm} p{2.8cm}}
+\toprule
+\textbf{Dataset} & \textbf{Content} & \textbf{License} &
+\textbf{Taiwanese Accent?} \\
+\midrule
+AISHELL-3 \cite{shi2021aishell3}
+  & 85~h, 218 speakers, studio
+  & Apache 2.0
+  & No (mainland China) \\
+\addlinespace
+Formosa Speech in the Wild \cite{liao2020formosa}
+  & Multi-speaker, radio broadcast
+  & Non-commercial only
+  & Yes \\
+\addlinespace
+FormoSpeech (HF org.)
+  & 36 datasets, various languages
+  & CC BY-NC 4.0
+  & Yes (some datasets) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Every publicly available Taiwanese Mandarin speech corpus is restricted to
+non-commercial use. In-house recording is therefore the only viable path for a
+commercial deployment --- not a preference, but a hard constraint. Any fine-tuning
+effort will require a dedicated recording campaign using native Taiwanese Mandarin
+speakers.

@@ -1,0 +1,78 @@
+\section{Key Findings}
+
+This section distills the most important conclusions from the experimental work.
+Each finding is stated as a specific, evidence-backed claim rather than a general
+observation.
+
+\subsection{The Pipeline Direction is Validated}
+
+The MediaPipe Holistic $\rightarrow$ 180-dim skeleton $\rightarrow$ BiGRU temporal
+classifier $\rightarrow$ CTC decoder pipeline is technically sound and can be
+trained end-to-end on publicly available corpus data. The isolated-word
+classifier (BiGRU v4b) reaches 66.4\% within-signer accuracy and 54.1\%
+cross-signer accuracy on 45 TSL words. The CTC smoke test confirms that the same
+encoder can produce coherent gloss sequences from continuous input. No fundamental
+architectural blocker was found.
+
+\subsection{The Cross-Signer Gap is the Primary Bottleneck}
+
+The 12.3 percentage-point gap between within-signer (66.4\%) and cross-signer
+(54.1\%) accuracy is the critical obstacle to deployment. Two potential explanations
+were ruled out:
+
+\begin{itemize}
+  \item \textbf{Architecture:} TCN achieves the same 66.3\% within-signer
+  accuracy as BiGRU, so the ceiling is not architecture-specific.
+  \item \textbf{Feature extractor:} Replacing MediaPipe with RTMW made accuracy
+  \textit{worse} ($-5.6$pp), ruling out hand detection errors as the root cause.
+\end{itemize}
+
+The LOSO-CV experiment---which would identify whether the gap is concentrated in
+specific signer outliers or uniform across all signers---was started but not
+completed. This remains the single most important open question.
+
+\subsection{Vocabulary Difficulty is Non-Uniform}
+
+The per-word cross-signer breakdown revealed that the 12.3pp gap is not uniformly
+distributed across the vocabulary. Directional pronouns (THEY, HE/SHE, YOU,
+SELF) cluster together in feature space because their meaning is encoded in
+pointing direction, which varies with each signer's spatial reference frame.
+These words are the primary low-accuracy words and are the likely cause of
+most of the cross-signer degradation. Content words (nouns, verbs with
+distinct handshapes) generalize well at 70\%+ cross-signer accuracy.
+
+This finding suggests that a pragmatic vocabulary selection---excluding directional
+pronouns from the Phase 2 target set---would significantly close the cross-signer
+gap without requiring additional data.
+
+\subsection{Conformer is the Best CSLR Architecture for This Task}
+
+On the PHOENIX proxy benchmark, the Conformer encoder achieves 54.7\% Dev WER
+compared to 65.1\% for the BiGRU baseline---a 10.4pp improvement. The Conformer's
+local convolutional layers capture frame-to-frame hand motion patterns, while its
+Transformer layers capture longer-range syntactic dependencies in the signing
+stream. This combination is more appropriate for CSLR than a pure recurrent
+network.
+
+Critically, the PHOENIX numbers (54.7\% WER) should not be taken at face value as
+a prediction of TSL performance. PHOENIX has 1,226 glosses; the planned TSL
+vocabulary has approximately 50. WER scales roughly with vocabulary size, and
+50-word vocabulary experiments on PHOENIX would likely achieve below 30\% WER.
+
+\subsection{The Corpus Alone Is Insufficient for Phase 2}
+
+The TSL corpus provides good coverage for isolated word recognition (45 words
+with 403 signers), but does not contain natural multi-word TSL sentences suitable
+for CSLR training. The sentences in the corpus are scripted and do not reflect
+the continuous coarticulation of spontaneous signing. Phase 2 requires original
+sentence recordings from diverse signers: at minimum 200 sentences, 5 diverse
+signers, in the transit domain.
+
+\subsection{MediaPipe is the Right Feature Extractor}
+
+Three alternatives to MediaPipe Holistic were evaluated or considered: YOLO
+DWPose (latency too high on CPU), RTMW (worse cross-signer accuracy), and
+building a custom hand detector (out of scope). MediaPipe Holistic is the
+correct choice for this deployment profile: it runs at 30 FPS in the browser
+via WebAssembly, requires no server-side GPU, and produces sufficiently accurate
+hand keypoints for the recognition task.

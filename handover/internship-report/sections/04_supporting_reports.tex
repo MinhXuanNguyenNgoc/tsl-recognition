@@ -1,0 +1,48 @@
+\section{Supporting Research Reports}
+
+In addition to the primary sign language recognition experiments, three supporting
+research reports were produced during the internship at the request of the supervisor.
+
+\subsection{TTS Technology Survey}
+
+\textbf{File:} \texttt{reports/tts-survey/main.pdf}
+
+This report surveyed open-source text-to-speech technologies with the goal of
+identifying candidates suitable for generating Traditional Chinese (Mandarin)
+voice output on an edge device---relevant to the accessibility kiosk use case
+where TSL input is translated to spoken Chinese output.
+
+The survey covered five TTS frameworks: Coqui TTS (VITS), Piper, MeloTTS,
+OpenVoice, and Edge TTS. The evaluation criteria included Traditional Chinese
+support, voice quality (MOS scores), inference speed on CPU, and ease of
+fine-tuning. The primary recommendation was \textbf{VITS via Piper}: VITS
+achieves state-of-the-art naturalness among non-neural TTS systems,
+Piper provides a production-ready packaging layer, and community models
+exist for Mandarin. Edge TTS (cloud-based) was recommended as a short-term
+fallback for prototyping if a local deployment is not immediately required.
+
+\subsection{YOLO Pose vs.\ MediaPipe Evaluation Report}
+
+\textbf{File:} \texttt{reports/yolo-pose-eval/YoLoResearch.pdf}
+
+This report evaluated whether YOLO-based whole-body pose estimation (specifically
+DWPose, an extension of YOLO-v8 Pose with whole-body keypoints) could replace
+MediaPipe Holistic in the TSL recognition pipeline.
+
+The evaluation measured inference latency on the target hardware (CPU-only,
+Jetson Nano class), hand keypoint accuracy on a sign language test set, and
+compatibility with the existing 180-dimensional feature format. MediaPipe
+Holistic was found to be superior on both latency (30 FPS vs.\ 12 FPS for
+DWPose on CPU) and hand localization quality for close-up signing footage.
+The report's recommendation---keep MediaPipe---was consistent with the later
+RTMW ablation result (Section~3.12).
+
+\subsection{CSLR Feasibility Report (PHOENIX)}
+
+\textbf{File:} \texttt{experiments/phoenix/report/main.pdf}
+
+This internal report documented the PHOENIX CSLR proxy experiments in detail,
+including training curves, WER breakdown by sentence length, and error analysis.
+It was produced as evidence for the recommendation to proceed with Phase 2 data
+collection, which requires a budget allocation for signer recruitment and recording
+sessions.

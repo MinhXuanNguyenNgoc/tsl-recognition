@@ -1,0 +1,35 @@
+\section{Introduction}
+
+Taiwan Sign Language (TSL) is the primary mode of communication for approximately
+50,000 deaf and hard-of-hearing individuals in Taiwan. Despite its prevalence, TSL
+remains severely underserved by automated recognition technology: no publicly
+available real-time TSL recognition system exists, and the academic literature
+covers only a handful of small-scale studies. Meanwhile, deaf users navigating
+public infrastructure---such as mass rapid transit (MRT) systems---face significant
+accessibility barriers with no automated assistance available.
+
+This internship, conducted at MiTAC International Corporation under the supervision
+of Sam Tsai, investigated the technical feasibility of building a real-time TSL
+recognition system by adapting existing sign language recognition pipelines to TSL
+with minimal development effort. The core research question was: \textit{can an
+existing skeleton-based sign language recognition pipeline be adapted to TSL, and
+how far can it get with the available corpus data before requiring bespoke data
+collection?}
+
+The work proceeded in two broad phases. The first phase (Phase 1) focused on
+isolated word recognition: given a single signed word extracted from a government
+TSL corpus, can the system correctly identify it? The second phase shifted to
+continuous sentence-level recognition (CSLR), exploring whether the same pipeline
+could decode a continuous signing stream without per-frame annotations.
+
+The investigation was deliberately architectural in scope. Rather than collecting
+new data from scratch, the project reused the publicly available Taiwan government
+TSL corpus and applied a sequence of model variants to understand the ceiling and
+bottlenecks of the pipeline. A real-time demonstration was implemented in the
+browser using MediaPipe Holistic landmark estimation.
+
+This report documents the full experimental trajectory in chronological order,
+including directions that were explored and abandoned, the rationale for each pivot,
+and the quantitative results that informed each decision. The goal is not only to
+report final numbers, but to leave a complete record of \textit{why} the pipeline is
+in its current state and what the next researcher must do to move it forward.

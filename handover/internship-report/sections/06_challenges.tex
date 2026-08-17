@@ -1,0 +1,66 @@
+\section{Challenges and Limitations}
+
+\subsection{Data Leakage: A Recurring Risk}
+
+The most dangerous recurring risk throughout the experiments was data leakage.
+Two distinct leakage incidents occurred:
+
+\begin{enumerate}
+  \item \textbf{Augmentation split leakage (BiGRU v1):} Speed-augmented variants
+  of the same clip were distributed across train and test splits, inflating test
+  accuracy from the true 59\% to an apparent 94\%. This was caught by implementing
+  source-based splitting.
+
+  \item \textbf{Cross-signer holdout leakage (RTMW ablation):} Signer C15 was
+  not excluded from the RTMW training split, producing an apparent +23.4pp
+  improvement that was entirely spurious. The corrected result showed a $-5.6$pp
+  degradation, reversing the apparent direction of the finding.
+\end{enumerate}
+
+Both incidents resulted in wasted compute and temporarily incorrect conclusions.
+The lesson is that cross-signer evaluation requires the held-out signer to be
+excluded at the \textit{feature extraction} stage, not only at the training stage.
+A data pipeline that processes features without enforcing the evaluation split is
+fragile.
+
+\subsection{Corpus Structure Does Not Support Sentence-Level CSLR}
+
+The TSL corpus was designed for vocabulary documentation, not for machine learning.
+Its sentences are scripted, short, and do not exhibit the coarticulation,
+spatial referencing, and topic-comment structures of natural continuous TSL.
+This means that any CSLR model trained on corpus data will be evaluated in a
+distribution mismatch with real users. The PHOENIX dataset served as a partial
+proxy, but German Sign Language and TSL differ linguistically, and PHOENIX's
+large vocabulary (1,226 glosses) makes it a poor proxy for the small-vocabulary
+transit domain.
+
+\subsection{Compute Constraints for LOSO-CV}
+
+The LOSO-CV experiment requires training 403 independent models (one per signer).
+At approximately 20 minutes per fold on the available GPU (RTX 5070 Laptop),
+the full run requires approximately 137 hours. This exceeds what can be completed
+within a single internship period. Cloud compute or a dedicated training server
+would make this feasible; on local hardware, it requires running continuously
+over multiple days without interruption.
+
+\subsection{MediaPipe ROI Errors Are Real but Not the Dominant Factor}
+
+The Moryossef et al.\ finding of 30.37\% scale error and 32.08$^\circ$ rotation
+error in MediaPipe's hand ROI detection is a legitimate concern. However, the
+RTMW ablation experiment showed that switching to a whole-body top-down estimator
+that avoids separate hand ROI detection does not improve and in fact degrades
+cross-signer accuracy. This is likely because the corpus video conditions
+(broadcast resolution, full-body framing) favor MediaPipe's close-up hand
+detection model over RTMW's whole-body crop. The implication is that the ROI
+error cited in the literature may not transfer directly to the TSL corpus
+recording conditions.
+
+\subsection{No Human Participants}
+
+All training and evaluation data came from the pre-existing government corpus.
+No recording sessions with real deaf users were conducted during the internship.
+This means that the 54.1\% cross-signer accuracy estimate is based on one
+held-out corpus signer (C15) and may not accurately predict performance on
+genuinely unseen, non-corpus-trained signers. Real-world performance could be
+lower if everyday deaf users differ systematically from the corpus signers
+(who are familiar with the recording setup and sign in controlled conditions).

@@ -13,7 +13,14 @@ __pycache__/
 *.mp4
 *.avi
 *.zip
+*.tar.gz
 features.zip
+
+# PHOENIX dataset (too large for git)
+experiments/phoenix/features/
+experiments/phoenix/artifacts/
+experiments/phase2_dataset/
+phoenix2014-release/
 
 # Model weights & ONNX exports
 *.pt
@@ -28,14 +35,19 @@ _api_cache/
 # LaTeX build artifacts
 *.aux
 *.bbl
+*.bcf
 *.blg
 *.fls
 *.fdb_latexmk
+*.run.xml
 *.synctex.gz
 *.out
 *.toc
 *.lof
 *.lot
+
+# IDE
+.vscode/
 
 # OS
 .DS_Store

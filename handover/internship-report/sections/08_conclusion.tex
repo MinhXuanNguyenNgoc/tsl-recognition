@@ -1,0 +1,31 @@
+\section{Conclusion}
+
+This internship investigated whether an existing skeleton-based sign language
+recognition pipeline could be adapted to Taiwan Sign Language with minimal
+bespoke development. The answer is a qualified yes: the MediaPipe $\rightarrow$
+BiGRU $\rightarrow$ CTC pipeline is architecturally sound, trainable on the
+public TSL corpus, and demonstrates real-time recognition capability in the
+browser. The pipeline produced a 45-word TSL word classifier at 66.4\% within-signer
+and 54.1\% cross-signer accuracy, confirmed CTC as a viable approach for
+continuous sentence recognition, and identified the Conformer architecture as the
+best encoder for CSLR on the PHOENIX proxy benchmark.
+
+The critical unsolved problem is the \textbf{cross-signer generalization gap}.
+At 54.1\%, the system is not yet reliable enough for an unsupervised public kiosk.
+Two candidate explanations were ruled out (architecture, feature extractor), and
+the diagnostic experiment (LOSO-CV) is in progress but not yet complete.
+Closing this gap---either by collecting more diverse training data, engineering
+more signer-invariant features, or identifying and discarding vocabulary items
+that are inherently ambiguous across signers---is the central task for the next
+phase of this project.
+
+The internship established a clean, reproducible experimental codebase with all
+path references resolved, a production-ready ONNX artifact for the demo, and
+complete documentation of every architectural decision and its experimental
+rationale. The next researcher inherits a system that can be run, retrained,
+and extended without needing to reconstruct context from scratch.
+
+\bigskip
+\noindent\textbf{Acknowledgments.} The author thanks Sam Tsai for project
+supervision and guidance, and MiTAC International Corporation for providing
+the research environment and compute resources throughout the internship.

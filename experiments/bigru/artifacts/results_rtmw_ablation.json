@@ -1,0 +1,15 @@
+{
+  "experiment": "rtmw_ablation_v4b",
+  "within_signer": {
+    "mediapipe": 0.6641,
+    "rtmw": 0.6582278481012658,
+    "delta_pp": -0.5872151898734246
+  },
+  "cross_signer": {
+    "mediapipe": 0.449,
+    "rtmw": 0.6831683168316832,
+    "delta_pp": 23.416831683168322,
+    "threshold_pp": 5.0,
+    "migrate": true
+  }
+}

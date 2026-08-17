@@ -1,0 +1,54 @@
+\section{Introduction}
+\label{sec:introduction}
+
+\subsection{Background}
+
+This report is part of an ongoing investigation into the feasibility of building a
+Taiwan Sign Language (TSL) recognition system deployable on edge hardware. TSL is a
+sign language that has received limited attention in the machine learning community ---
+no large-scale annotated dataset has been publicly released, and no TSL recognition
+model has been reported in the scientific literature. The practical approach is
+therefore to adapt existing sign language recognition pipelines to TSL with minimal
+additional resources.
+
+In the course of these experiments, MediaPipe Holistic has been used as the landmark
+extraction tool. Rather than using its full output, a 180-dimensional feature vector
+is selected per frame: 84 dimensions for both hands (21 keypoints $\times$ 2
+coordinates $\times$ 2 hands), 16 dimensions for key body joints (8 joints $\times$
+2 coordinates), and 80 dimensions for eyebrows and mouth outline (40 points $\times$
+2 coordinates). The rationale for this selection is empirical: with the limited
+training data currently available, adding more feature dimensions hurts performance
+rather than helping. In experiment~v3, increasing from 180 to 360 dimensions by
+appending velocity features caused accuracy to drop from 59\% to 53\%, as the model
+was exposed to more complexity without sufficient data to learn it. Several model
+architectures have been evaluated on this 180-dimensional representation: BiGRU,
+BiLSTM, TCN, SPOTER, and Conformer+CTC. Results consistently show that the
+performance ceiling is not determined by model architecture --- BiGRU and TCN reach
+the same 66\% accuracy ceiling despite fundamentally different designs --- but by
+signer diversity in the training data.
+
+MediaPipe Holistic has a documented limitation relevant to sign language: its
+hand region-of-interest (ROI) heuristic was designed for hands oriented parallel to
+the camera, and degrades significantly when hands rotate perpendicular to it --- a
+pose that is common in sign language. An independent study measured a mean scale
+error of 30.37\% and a rotation error of 32.08\textdegree{} for the original
+MediaPipe method~\cite{moryossef2024mediapipe}. This report evaluates whether
+YOLO-based pose estimation can address this limitation and provide a more suitable
+landmark extraction foundation for TSL recognition.
+
+\subsection{Research Questions}
+
+\begin{enumerate}
+    \item Which keypoints does YOLO Pose detect --- are they sufficient to represent
+    TSL (hands, fingers, face, body)?
+    \item How does inference accuracy and speed compare to MediaPipe Holistic?
+    \item Can it run in real time on an edge device of the Jetson Nano class?
+    \item Does the license permit commercial deployment?
+\end{enumerate}
+
+\subsection{Scope}
+
+This report evaluates the following systems: YOLOv8-Pose, YOLO11-Pose, YOLO hand
+keypoint fine-tune, DWPose, RTMPose, and ViTPose (for reference comparison). Raw
+RGB video pipelines are outside scope --- the system requirement is a
+skeleton-based representation compatible with edge device constraints.

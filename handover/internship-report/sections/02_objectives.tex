@@ -1,0 +1,62 @@
+\section{Objectives}
+
+The internship had the following goals, ordered from immediate deliverable to
+longer-term feasibility signal.
+
+\subsection{Primary Objectives}
+
+\begin{enumerate}[label=\textbf{O\arabic*.}]
+
+  \item \textbf{Demonstrate real-time TSL recognition.}
+  Build a browser-based demo capable of recognizing a closed-set vocabulary of
+  TSL signs in real time via webcam. The demo was required for a Computex 2026
+  showcase and serves as a proof of concept for the overall pipeline.
+
+  \item \textbf{Train a word-level TSL classifier on corpus data.}
+  Use the Taiwan government TSL corpus (\url{tslcorpus.moc.gov.tw}) to extract
+  a dataset of labeled isolated-word clips and train a lightweight classifier
+  that generalizes to unseen signers. Measure both within-signer and
+  cross-signer accuracy to assess real-world readiness.
+
+  \item \textbf{Evaluate continuous sentence-level recognition (CSLR).}
+  Determine whether the pipeline can extend from isolated-word classification to
+  full sentence decoding using Connectionist Temporal Classification (CTC) loss,
+  without requiring frame-level annotations. Use the RWTH-PHOENIX-Weather 2014
+  German Sign Language corpus as a cross-lingual proxy for CSLR evaluation.
+
+  \item \textbf{Identify root causes of the cross-signer accuracy gap.}
+  Diagnose the gap between within-signer and cross-signer performance using
+  Leave-One-Signer-Out Cross-Validation (LOSO-CV) across all 403 corpus signers.
+
+\end{enumerate}
+
+\subsection{Hard Constraints}
+
+The product requirements established three non-negotiable constraints that
+governed every architectural decision:
+
+\begin{itemize}
+  \item \textbf{Skeleton-only input.} No raw RGB video may be stored or
+  transmitted. All recognition must operate on skeleton landmarks extracted
+  locally on the user's device. This was a privacy requirement for the intended
+  MRT kiosk deployment.
+
+  \item \textbf{Edge device deployment.} The inference pipeline must run on
+  hardware equivalent to a Jetson Nano (no discrete GPU at inference time).
+  This rules out large vision transformers and any pipeline requiring real-time
+  RGB video processing.
+
+  \item \textbf{Cross-signer generalization.} The system must work for any
+  deaf user walking up to the kiosk, not just individuals whose signing style
+  was in the training set.
+\end{itemize}
+
+\subsection{Out of Scope}
+
+The following were explicitly deferred:
+\begin{itemize}
+  \item Collection of new TSL sentence data from human participants
+  \item Fingerspelling and number recognition
+  \item Real-time language model integration for gloss-to-Chinese rewriting
+  \item Deployment and production packaging
+\end{itemize}

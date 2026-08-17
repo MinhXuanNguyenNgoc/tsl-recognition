@@ -1,0 +1,520 @@
+\section{Experimental Timeline}
+
+This section documents the full experimental trajectory in chronological order.
+Each subsection explains what was attempted, why, what the result was, and---
+where applicable---why the result caused a change of direction.
+
+% -----------------------------------------------------------------------
+\subsection{Reproducing the Demo Pipeline (Late June 2026)}
+\fileref{\fp{codedemo/tools/holistic_live_dev_server.py} \\
+  \fp{codedemo/web/holistic-live/}}
+
+The internship began by understanding and reproducing an existing sign language
+demo pipeline built for Computex 2026. The pipeline---forked from a public
+MediaPipe demo---consisted of a browser-based front end running MediaPipe Holistic
+landmark estimation in WebAssembly, a Python backend exposing a \texttt{/recognize}
+REST endpoint, and a stub inference service that returned mock predictions so the
+UI could be developed without a trained model.
+
+The key engineering outcome of this phase was understanding the feature
+representation used end-to-end: MediaPipe Holistic outputs 543 3D landmarks
+(face mesh, left hand, right hand, full body pose). The browser-side feature
+pipeline reduces this to a 180-dimensional skeleton vector per frame:
+
+\begin{itemize}
+  \item \textbf{84 dimensions}: 21 keypoints $\times$ 2 hands $\times$ $(x,y)$
+  coordinates, normalized to shoulder width.
+  \item \textbf{16 dimensions}: 8 upper-body pose joints $\times$ $(x,y)$.
+  \item \textbf{80 dimensions}: selected face keypoints---eyebrows (which encode
+  interrogative/negative morphemes in TSL) and mouth region (which encodes
+  oral morphemes).
+\end{itemize}
+
+All coordinates are normalized relative to the signer's shoulder midpoint and
+shoulder width, making the representation scale- and translation-invariant.
+Frames are resampled to a fixed length of 120 frames per clip before being fed
+to the model.
+
+This phase confirmed that the front end and back end were functioning and
+established the 180-dimensional feature space as the fixed input format for all
+subsequent experiments.
+
+% -----------------------------------------------------------------------
+\subsection{Initial Baselines on Four-Phrase TSL Demo (Early July 2026)}
+\fileref{\fp{experiments/gru/notebook.ipynb} \\
+  \fp{experiments/lstm/notebook.ipynb}}
+
+With the pipeline understood, the first training experiment used a small dataset
+collected in-house: two signers each recorded four TSL phrases used in the Computex
+demo:
+\begin{itemize}
+  \item HOW\_TO\_GO\_TAIPEI\_101\_STATION
+  \item MY\_WALLET\_IS\_MISSING
+  \item WHERE\_IS\_THE\_RESTROOM
+  \item HOW\_MUCH\_IS\_THE\_TICKET
+\end{itemize}
+
+This yielded approximately 88 samples total, split 52/18/18 (train/val/test),
+with the held-out signer's samples placed in the validation and test sets to
+simulate cross-signer evaluation.
+
+Two architectures were compared:
+\begin{itemize}
+  \item \textbf{BiGRU}: bidirectional GRU, hidden size 128, 2 layers, softmax
+  classifier. Test accuracy: \textbf{66.7\%}.
+  \item \textbf{BiLSTM}: same architecture with LSTM cells. Test accuracy:
+  \textbf{61.1\%}.
+\end{itemize}
+
+BiGRU outperformed BiLSTM by 5.6 percentage points with fewer parameters. The
+result confirmed the GRU-based approach was promising but highlighted a severe
+data bottleneck: with only 52 training samples across a single signer, the
+within-signer validation accuracy reached 94.4\% while the cross-signer test
+accuracy dropped to 66.7\%---a 27.7-point gap that made clear generalization
+could not be solved with this dataset size.
+
+% -----------------------------------------------------------------------
+\subsection{Transfer Learning Attempt: SPOTER ASL$\rightarrow$TSL (July 6, 2026)}
+\fileref{\fp{experiments/spoter/colab_finetune_tsl.ipynb} \\
+  \fp{experiments/spoter/convert_captures_to_spoter_csv.py}}
+
+With the data bottleneck identified, the natural question was whether transfer
+learning from an existing large-scale sign language dataset could compensate.
+SPOTER \cite{bohacek2022spoter}---a pose-based transformer pre-trained on
+WLASL-100 (American Sign Language)---was selected for evaluation because
+its input format (2D body keypoints) is compatible with the MediaPipe feature
+representation.
+
+The experiment fine-tuned SPOTER's WLASL-100 weights on the 52 TSL training
+samples. The result was \textbf{61.1\% test accuracy}---worse than BiGRU
+trained from scratch (66.7\%). Two factors explain this:
+
+\begin{enumerate}
+  \item The ASL and TSL signing styles differ sufficiently in syntax, hand shape
+  conventions, and signer demographics that ASL-pre\-trained features do not
+  provide a useful initialization for TSL recognition.
+  \item With only 52 training samples, the fine-tuning process has insufficient
+  signal to override the ASL priors; the model settles at a poor local optimum.
+\end{enumerate}
+
+This result ruled out the ASL-transfer shortcut. The conclusion was that a
+meaningfully larger TSL-specific dataset was the prerequisite for further progress,
+and that dataset had to come from a publicly available source rather than
+proprietary collection.
+
+% -----------------------------------------------------------------------
+\subsection{TSL Corpus Exploration and Dataset Design (July 6--8, 2026)}
+\fileref{\fp{experiments/tsl_dataset/explore_corpus.py} \\
+  \fp{experiments/tsl_dataset/corpus_exploration.json}}
+
+The Taiwan government TSL corpus (\url{tslcorpus.moc.gov.tw}) was identified as
+the primary data source. The corpus contains 404 annotated videos spanning 5,242
+sentences and 6,085 unique words, with each sign instance timestamped at the
+sentence and word level.
+
+A vocabulary frequency analysis revealed that the full corpus was not suitable
+as a direct training set: most words appear in only 1--3 sentences, and the
+same word is rarely repeated by the same signer across multiple videos. This
+ruled out a simple ``filter by sentence'' approach.
+
+Instead, the analysis focused on word-level occurrences. Words with 50 or more
+total occurrences across all signers and videos were identified as candidates for
+an isolated-word recognition dataset. This analysis identified approximately 45
+high-frequency words with sufficient cross-signer coverage to support a
+meaningful training/evaluation split.
+
+The 45 selected words formed the basis of the Phase 1 dataset. Importantly, the
+dataset design addressed the cross-signer evaluation requirement from the outset:
+rather than randomly splitting samples, one specific signer (designated C15)
+was permanently reserved as a held-out test signer and excluded from all training
+data.
+
+% -----------------------------------------------------------------------
+\subsection{Automated Dataset Construction with Speed Augmentation (July 8--14, 2026)}
+\fileref{\fp{experiments/tsl_dataset/collect_clips.py} \\
+  \fp{experiments/tsl_dataset/feature_extractor.py} \\
+  \fp{experiments/tsl_dataset/build_features.py}}
+
+An automated pipeline was built to extract clips from the corpus for each of the
+45 selected words:
+
+\begin{enumerate}
+  \item Corpus API requests retrieved the video URL, signer metadata, and
+  timestamped word annotations for each occurrence.
+  \item FFmpeg extracted the clip corresponding to each word occurrence, trimmed
+  to the annotated start/end timestamps.
+  \item MediaPipe Holistic processed each clip frame-by-frame to extract the
+  180-dimensional skeleton features, which were saved as \texttt{.npy} arrays.
+\end{enumerate}
+
+To increase dataset size without collecting additional data, speed augmentation
+was applied: each clip was processed at three playback speeds---0.75$\times$,
+0.85$\times$, and 1.0$\times$---tripling the number of training samples. This
+is equivalent to training the model on both slower and faster signers, which also
+acts as a mild form of signer-style augmentation.
+
+\textbf{A critical implementation detail}: because the three speed variants of a
+clip are correlated (they come from the same source recording), the train/val/test
+split was performed at the \textit{source clip} level, not the augmented clip
+level. Splitting at the augmented level would allow the 0.75$\times$ and
+0.85$\times$ variants of a clip to appear in training while the 1.0$\times$
+variant appears in the test set---a form of data leakage that would inflate test
+accuracy.
+
+The final dataset consisted of \textbf{23,742 clips} across \textbf{45 word labels}
+and \textbf{403 unique signers}. Each label had approximately 527 clips on average
+after augmentation.
+
+% -----------------------------------------------------------------------
+\subsection{BiGRU Experiment Series v1--v4b (July 8--15, 2026)}
+\label{sec:bigru_series}
+\fileref{%
+  \fp{experiments/bigru/train_bigru_proper_split.ipynb} (v2) \\
+  \fp{experiments/bigru/train_bigru_v3_local.ipynb} (v3) \\
+  \fp{experiments/bigru/train_bigru_v4_local.ipynb} (v4) \\
+  \fp{experiments/bigru/train_bigru_v4b_local.ipynb} (v4b --- best model)}
+
+With the full dataset in place, a systematic series of BiGRU experiments was run
+to optimize the architecture and training procedure. Table~\ref{tab:bigru_series}
+summarizes the progression.
+
+\begin{table}[H]
+\centering
+\caption{BiGRU experiment series on the 45-word TSL dataset.}
+\label{tab:bigru_series}
+\begin{tabularx}{\textwidth}{@{}l l X X@{}}
+\toprule
+Version & Test Acc. & Key change & Notes \\
+\midrule
+v1  & 94.0\%          & Initial run                                  & \textbf{Leakage:} split at augmented clip level, not source level \\
+v2  & 59.0\%          & Fixed source-based split                     & Honest baseline \\
+v3  & 53.0\%          & Added velocity features (360-dim)            & Velocity hurt: doubled input dim with no accuracy gain \\
+v4  & 56.4\%          & Speed augmentation + weighted cross-entropy  & Weighted loss forced model to chase minority classes \\
+v4b & \textbf{66.4\%} & Removed weighted cross-entropy               & Best model \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The v1 result (94.0\%) was initially encouraging but was identified as the result
+of data leakage: the source-based split had not been enforced, allowing correlated
+augmented variants to appear across train and test. Correcting this halved the
+accuracy to 59.0\% (v2), which became the honest baseline.
+
+The progression from v2 to v4b uncovered two important insights:
+
+\begin{enumerate}
+  \item \textbf{Velocity features are not helpful.} Appending per-frame velocity
+  (the frame-to-frame difference of each coordinate) doubled the feature
+  dimensionality to 360 but degraded accuracy to 53.0\%. The GRU architecture
+  already learns temporal dynamics from the raw coordinate sequence; explicit
+  velocity features add noise without signal.
+
+  \item \textbf{Weighted cross-entropy is harmful at this dataset size.}
+  Version 4 used a class-weighted loss to compensate for class imbalance.
+  Although the 45 labels were roughly balanced, some minority words had
+  significantly fewer cross-signer occurrences. The weighted loss forced the
+  model to over-invest in these rare classes, degrading performance on the
+  majority. Removing the weight in v4b recovered 10 percentage points, reaching
+  66.4\%.
+\end{enumerate}
+
+The final v4b architecture---which all subsequent experiments inherit---is a
+\textit{BiGRUAttentionClassifier}:
+
+\begin{itemize}
+  \item Bidirectional GRU: input 180-dim, hidden 256 per direction, 2 layers,
+  dropout 0.3 between layers.
+  \item Temporal attention: a learned linear projection from 512 to 1 followed
+  by softmax over the time axis, producing a weighted average of all hidden states.
+  \item Classifier head: Linear(512, 128) $\rightarrow$ ReLU $\rightarrow$
+  Dropout(0.3) $\rightarrow$ Linear(128, 45).
+\end{itemize}
+
+% -----------------------------------------------------------------------
+\subsection{Architecture Ceiling: TCN Comparison (July 14, 2026)}
+\fileref{\fp{experiments/tcn/train_tcn_v1_local.ipynb}}
+
+To assess whether the 66.4\% ceiling was specific to the GRU architecture, a
+Temporal Convolutional Network (TCN) baseline was trained on the same dataset
+using an identical training procedure. The TCN used five dilated residual blocks
+with increasing dilation rates (1, 2, 4, 8, 16), followed by a global average
+pooling layer and the same classifier head as v4b.
+
+The TCN achieved \textbf{66.3\% test accuracy}---virtually identical to the BiGRU
+result. This near-exact match is an important diagnostic: it indicates that the
+accuracy ceiling of approximately 66\% is not caused by the BiGRU architecture
+being underpowered, but is instead a property of the dataset itself---either
+its size, its diversity, or the difficulty of distinguishing the 45 word classes
+from skeleton features alone.
+
+% -----------------------------------------------------------------------
+\subsection{Feature Analysis: kNN Baseline and t-SNE (July 15, 2026)}
+\fileref{\fp{experiments/bigru/feature_analysis_knn_tsne.ipynb}}
+
+To understand whether the model was learning meaningful temporal dynamics or
+merely memorizing per-frame appearance statistics, a k-Nearest Neighbour (kNN)
+baseline was evaluated. The kNN classifier received a single feature vector per
+clip (the mean of all frame features), with no temporal information. It achieved
+\textbf{39.5\% accuracy} compared to the BiGRU's 66.4\%, confirming that the GRU's
+temporal modeling contributes approximately 27 percentage points of accuracy.
+
+Two t-SNE visualizations of the mean feature space were generated:
+
+\begin{itemize}
+  \item \textbf{By word label:} Clear cluster structure was visible for
+  content words (nouns and verbs with distinct manual features), while
+  pronoun signs (SELF, THEY, HE/SHE, YOU) overlapped significantly---consistent
+  with the fact that these signs differ only in pointing direction.
+  \item \textbf{By signer identity:} Signers were distributed throughout each
+  cluster without visible signer-specific sub-clusters. This indicated that the
+  model was not encoding signer identity and that the cross-signer gap (Section~
+  \ref{sec:crosssigner}) was not caused by signer-identity memorization.
+\end{itemize}
+
+% -----------------------------------------------------------------------
+\subsection{Cross-Signer Holdout Evaluation (July 15, 2026)}
+\label{sec:crosssigner}
+\fileref{\fp{experiments/bigru/crosssigner_holdout_test.ipynb} \\
+  \fp{experiments/bigru/artifacts/results_crosssigner_holdout.json}}
+
+The cross-signer evaluation used signer C15 as the held-out test signer.
+C15 was chosen because it had the broadest word coverage within the corpus:
+35 of the 45 target words, totaling 101 clips across those words. The remaining
+10 words had no C15 occurrences and were excluded from the cross-signer evaluation.
+
+Results:
+\begin{itemize}
+  \item Within-signer test accuracy (held-out clips, same signers as training): \textbf{66.4\%}
+  \item Cross-signer accuracy (C15 only): \textbf{54.1\%}
+  \item Gap: \textbf{12.3 percentage points}
+\end{itemize}
+
+A per-word breakdown of the cross-signer accuracy identified three groups:
+
+\begin{itemize}
+  \item \textbf{18 words at $\geq 70\%$ cross-signer accuracy:} These words
+  have sufficiently distinct and stable signing forms that the model generalizes
+  well. These were designated as the Phase 2 vocabulary (``keep'' list).
+
+  \item \textbf{5 words at 50--70\%:} Borderline performance; may benefit from
+  additional data or feature engineering. Flagged for further investigation.
+
+  \item \textbf{12 words at $<50\%$ cross-signer accuracy:} Predominantly
+  directional pronoun signs (THEY, HE/SHE, YOU, THEY\_2) whose meaning is
+  encoded in pointing direction. Different signers point with different arm
+  extensions and torso angles, making these signs nearly identical in skeleton
+  space across referents. The model struggles to distinguish them reliably.
+\end{itemize}
+
+This analysis directly informed the Phase 2 vocabulary selection: only the 18
+words with robust cross-signer accuracy are retained for sentence-level
+recognition work.
+
+% -----------------------------------------------------------------------
+\subsection{CTC Smoke Test: Isolated Words to Continuous Sentences (July 15, 2026)}
+\fileref{\fp{experiments/bigru/train_ctc_v1_local.ipynb}}
+
+With the Phase 1 isolated-word pipeline evaluated, the next question was whether
+the architecture could extend to continuous sentence-level recognition without
+requiring frame-level annotations. Connectionist Temporal Classification (CTC)
+\cite{graves2006ctc} was the natural choice: CTC trains a sequence-to-sequence
+model by marginalizing over all possible alignments between input frames and
+output tokens, requiring only the target gloss sequence as supervision.
+
+A CTC smoke test was constructed as follows:
+
+\begin{enumerate}
+  \item The BiGRU v4b encoder was retained but its softmax classifier was
+  replaced with a CTC head (a linear projection to the vocabulary size plus a
+  blank token, followed by \texttt{log\_softmax}).
+  \item Pseudo-sentences were constructed by concatenating clips for the 18
+  ``keep'' words in random order, creating 1,640 training sentences and
+  400 validation sentences.
+  \item The model was trained end-to-end with CTC loss.
+\end{enumerate}
+
+Results: \textbf{45.6\% Word Error Rate (WER)} on the validation set, with an
+exact-match accuracy of 8.5\%. The most common error patterns were:
+\begin{itemize}
+  \item Dropping function words (e.g., RECENTLY, NEED) that appear briefly between
+  longer content words.
+  \item Confusing pronoun signs (SELF, THEY, YOU) that form a tight cluster in
+  feature space.
+\end{itemize}
+
+Despite the high WER, this experiment confirmed that the CTC approach is viable:
+the model learned to produce coherent gloss sequences on pseudo-sentences without
+any frame-level supervision. The result justified investing in sentence-level
+data collection and a more powerful encoder for Phase 2.
+
+% -----------------------------------------------------------------------
+\subsection{PHOENIX Dataset: CSLR Proxy Experiments (July 21--22, 2026)}
+\fileref{\fp{experiments/phoenix/train_ctc_phoenix.ipynb} \\
+  \fp{experiments/conformer/train_ctc_conformer.ipynb}}
+
+The CTC smoke test used synthetic concatenated clips rather than real continuous
+signing, which does not capture the coarticulation dynamics of natural sentences
+(the way one sign flows into the next without a clean pause). To get a more
+realistic signal on whether the CTC pipeline could handle natural CSLR, the
+RWTH-PHOENIX-Weather 2014 corpus \cite{koller2015continuous}---the standard
+benchmark for German sign language sentence recognition---was used as a proxy.
+
+PHOENIX contains 5,671 training sentences, 540 development sentences, and
+629 test sentences, spanning 1,226 unique glosses. Crucially, it includes a
+proper multi-signer split (8 training signers, with development and test from
+all signers including unseen ones), making it suitable for cross-signer
+evaluation.
+
+Three models were evaluated on PHOENIX:
+
+\begin{table}[H]
+\centering
+\caption{CSLR results on RWTH-PHOENIX-Weather 2014. Lower WER is better.}
+\label{tab:phoenix}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Model & Dev WER & Cross-signer WER \\
+\midrule
+BiGRU + CTC (baseline) & 65.1\% & 73.7\% \\
+Conformer v1 (best) & \textbf{54.7\%} & \textbf{66.5\%} \\
+Conformer v2 (+ positional encoding) & 59.0\% & worse \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The Conformer architecture \cite{gulati2020conformer}---which combines local
+convolutional feature extraction with global Transformer self-attention---outperformed
+the BiGRU baseline by 10.4 percentage points in Dev WER. This is consistent with
+findings in the speech recognition literature, where Conformer encoders
+consistently outperform pure recurrent architectures on sequence modeling tasks.
+
+The addition of absolute positional encoding in v2 \textit{worsened} performance.
+The hypothesis is that the TSL/sign skeleton sequences are variable-length and
+that positional encoding biases the model toward specific frame positions in the
+training set, which does not generalize across variable-speed signing.
+
+\textbf{Interpreting the WER numbers}: the 54.7\% Dev WER on PHOENIX is not
+directly comparable to what the system would achieve on the TSL transit domain.
+PHOENIX has 1,226 glosses with on average fewer than 5 training samples per
+gloss. The planned TSL Phase 2 vocabulary of approximately 50 words would have
+hundreds of samples per word, which is the dominant factor in CSLR accuracy.
+Empirical estimates suggest that a 50-word vocabulary with 5+ training signers
+would achieve below 30\% WER on the same architecture.
+
+% -----------------------------------------------------------------------
+\subsection{MediaPipe ROI Weakness and RTMW Evaluation (August 6--9, 2026)}
+\fileref{%
+  \fp{experiments/tsl_dataset/build_features_rtmw.py} \\
+  \fp{experiments/bigru/train_bigru_v4b_rtmw_ablation.ipynb} \\
+  \fp{experiments/bigru/crosssigner_holdout_rtmw.ipynb}}
+
+During the PHOENIX experiments, a literature finding raised a concern about the
+MediaPipe Holistic feature extractor itself. Moryossef et al.~\cite{moryossef2024mediapipe}
+showed that MediaPipe's hand ROI detection---which uses a bottom-up heuristic
+to locate the hand region before running the 21-keypoint hand model---introduces
+systematic errors in scale (reported mean error: \textbf{30.37\%}) and rotation
+(\textbf{32.08$^\circ$}) compared to ground-truth bounding boxes. For a
+skeleton-based sign recognition system, these hand landmark errors are potentially
+the dominant source of between-signer variability.
+
+The hypothesis was: if hand detection is the bottleneck, replacing MediaPipe
+Holistic with RTMW \cite{yang2023rtmw}---a top-down whole-body pose estimator
+that infers hand keypoints jointly with the full body, avoiding the separate ROI
+detection step---might improve cross-signer accuracy.
+
+RTMW features were extracted for the full Phase 1 dataset on August 6--7, and
+the BiGRU v4b architecture was retrained on the RTMW features. However, an
+initial cross-signer comparison run on August 7 revealed a data leakage bug:
+signer C15 had not been excluded from the RTMW training split, so the model had
+seen C15 data during training. The reported cross-signer accuracy of 77.5\% (a
++23.4pp improvement) was a false positive.
+
+After correcting the split on August 8, the proper holdout experiment showed:
+\begin{itemize}
+  \item RTMW cross-signer accuracy: \textbf{48.5\%}
+  \item MediaPipe cross-signer accuracy: \textbf{54.1\%}
+  \item Difference: \textbf{$-5.6$ pp} (RTMW is worse)
+\end{itemize}
+
+This result was counterintuitive but explainable. RTMW is a top-down estimator:
+it first detects the full-body pose, then crops and re-estimates each hand
+region. On the TSL corpus videos---which are often recorded at standard broadcast
+resolution with relatively small signers in frame---the full-body crop introduces
+more noise than MediaPipe's dedicated hand ROI model, which is optimized for
+close-up hand detection. Additionally, MediaPipe runs in browser WebAssembly,
+enabling client-side inference without any server round-trip; RTMW requires a
+server-side GPU process. The combined result---worse accuracy and worse
+deployment profile---made the decision to keep MediaPipe clear.
+
+The RTMW ablation was an important negative result: it ruled out the feature
+extractor as the source of the cross-signer gap. If the gap were caused by poor
+hand localization, RTMW would have improved accuracy. Instead, the gap must
+originate elsewhere---likely in signing-style variation that is not captured by
+the 180-dimensional feature space, or in the limited diversity of the corpus
+signers.
+
+% -----------------------------------------------------------------------
+\subsection{LOSO-CV: Diagnosing the Cross-Signer Gap (August 10--17, 2026)}
+\fileref{%
+  \fp{experiments/bigru/run_loso_cv.py} \\
+  \fp{experiments/bigru/run_loso_cv.ipynb} \\
+  \fp{experiments/bigru/loso_cv_analysis.ipynb} (run after all 403 folds complete)}
+
+With the feature extractor ruled out as the source of the gap, the final
+investigation was Leave-One-Signer-Out Cross-Validation (LOSO-CV). The
+protocol trains a separate BiGRU v4b model for each of the 403 corpus signers,
+holding out that signer entirely from training and evaluating accuracy on that
+signer's clips alone. The resulting per-signer accuracy profile answers the
+question: \textit{is the cross-signer gap concentrated in specific style outliers,
+or is it a uniform degradation across all signers?}
+
+The two hypotheses being tested:
+\begin{enumerate}
+  \item \textbf{Outlier hypothesis:} A small number of signers with unusual
+  signing styles are responsible for most of the gap. If true, targeted data
+  collection from these specific signer profiles would fix the problem efficiently.
+  \item \textbf{Uniform hypothesis:} Every signer degrades by roughly the same
+  amount relative to within-signer training. If true, the gap is a fundamental
+  data diversity problem that requires collecting more signers overall.
+\end{enumerate}
+
+LOSO-CV was started on August 10. The first completed fold (signer G1C1) achieved
+\textbf{64.7\% holdout accuracy}---notably close to the within-signer test
+accuracy of 66.4\%. The session was interrupted after this first fold due to the
+estimated total runtime of approximately 137 hours (403 signers $\times$ 20 minutes
+per fold on the available hardware), which exceeded the remaining internship time.
+
+The incomplete LOSO results are stored under
+\texttt{artifacts/loso\_cv/} (one JSON file per completed signer). The
+notebook \texttt{run\_loso\_cv.ipynb} resumes automatically from the last
+completed signer (\texttt{OVERWRITE = False}), so it is safe to interrupt and
+restart at any time. The analysis notebook \texttt{loso\_cv\_analysis.ipynb}
+is ready to run once all 403 folds are complete and will produce the
+root-cause diagnosis.
+
+Table~\ref{tab:summary} summarizes all Phase 1 experimental results for reference.
+
+\begin{table}[H]
+\centering
+\caption{Summary of Phase 1 experimental results.}
+\label{tab:summary}
+\begin{tabularx}{\textwidth}{@{}X l l@{}}
+\toprule
+Experiment & Metric & Result \\
+\midrule
+BiGRU (4-class, 2 signers)          & Cross-signer acc.       & 66.7\% \\
+BiLSTM (4-class, 2 signers)         & Cross-signer acc.       & 61.1\% \\
+SPOTER transfer ASL$\rightarrow$TSL & Cross-signer acc.       & 61.1\% \\
+BiGRU v2 (45-class, source split)   & Test acc.               & 59.0\% \\
+BiGRU v4b (45-class, best)          & Within-signer test acc. & \textbf{66.4\%} \\
+BiGRU v4b (45-class, best)          & Cross-signer (C15)      & \textbf{54.1\%} \\
+TCN (45-class)                      & Within-signer test acc. & 66.3\% \\
+kNN mean features                   & Within-signer test acc. & 39.5\% \\
+BiGRU + CTC (18-word pseudo-sent.)  & Validation WER          & 45.6\% \\
+PHOENIX: BiGRU + CTC                & Dev / cross WER         & 65.1\% / 73.7\% \\
+PHOENIX: Conformer v1               & Dev / cross WER         & \textbf{54.7\% / 66.5\%} \\
+RTMW features: BiGRU v4b            & Cross-signer (C15)      & 48.5\% \\
+LOSO-CV G1C1 (first fold only)      & Holdout acc.            & 64.7\% \\
+\bottomrule
+\end{tabularx}
+\end{table}

@@ -1,0 +1,149 @@
+\section{TSL-Specific Evaluation}
+\label{sec:tsl_eval}
+
+% ---------------------------------------------------------------
+\subsection{TSL Characteristics Relevant to Landmark Extraction}
+% ---------------------------------------------------------------
+
+Sign language recognition requires the landmark extraction pipeline to capture five
+articulatory components: handshape, finger position, movement trajectory, non-manual
+facial markers, and body posture. This section analyses each component in the context
+of TSL, drawing on observations from Phase~1 experiments to identify where the current
+pipeline is most likely to fail.
+
+\textbf{Note.} This section is analytical rather than experimental. No direct comparison
+between MediaPipe and DWPose/RTMW on TSL data has been conducted at the time of
+writing.
+
+% ---------------------------------------------------------------
+\subsection{Handshape and Finger Configuration}
+% ---------------------------------------------------------------
+
+Handshape is the most important lexical distinguisher in TSL. Many signs differ only
+in whether a single finger is bent or extended, or in the angle between fingers.
+Capturing these distinctions requires accurate finger joint landmarks --- particularly
+at the proximal interphalangeal (PIP) and distal interphalangeal (DIP) joints of
+each finger.
+
+All whole-body solutions considered provide 21 keypoints per hand, including four
+joints per finger. Keypoint count is therefore equivalent across candidates.
+
+The critical difference lies in extraction accuracy under rotated hand poses. As
+established in Section~\ref{sec:comparison}, MediaPipe's ROI heuristic degrades when
+the hand rotates perpendicular to the camera --- a pose common in TSL when producing
+palm-facing or side-facing handshapes. DWPose~\cite{dwpose2023} and
+RTMW~\cite{rtmw2024} eliminate this heuristic step and may therefore produce more
+reliable finger landmarks under those conditions. Whether this translates to
+meaningful accuracy gains for TSL has not been measured.
+
+Phase~1 confusion analysis revealed a distinct error cluster among pronoun signs
+(THEY, HE, YOU), which are pointing gestures that differ only in the direction of the
+pointing hand rather than in handshape. These errors are more likely attributable to
+temporal and directional ambiguity than to landmark inaccuracy, and would not be
+resolved by switching the landmark extractor.
+
+% ---------------------------------------------------------------
+\subsection{Hand Movement Trajectories}
+% ---------------------------------------------------------------
+
+Many TSL signs are distinguished by the path of hand movement: straight versus
+curved, downward versus upward, circular versus zigzag. Trajectories are encoded
+across the time series of wrist and hand keypoint positions over multiple frames,
+and depend more on the temporal consistency of the sequence than on the absolute
+accuracy of individual frames.
+
+Phase~1 results indicate that the current pipeline already extracts meaningful
+temporal signal from landmarks: a k-NN classifier operating on mean features achieved
+39.5\% accuracy, compared to 66.4\% for the BiGRU model, confirming that the BiGRU
+exploits the temporal structure of the landmark sequence rather than static shape
+alone.
+
+More accurate per-frame landmarks from DWPose or RTMW would improve trajectory
+representation, but this is likely an incremental gain. Trajectory encoding is not
+where the current pipeline's primary weakness lies.
+
+% ---------------------------------------------------------------
+\subsection{Non-Manual Facial Markers}
+% ---------------------------------------------------------------
+
+In sign languages, the face carries grammatical information: raised eyebrows mark
+yes/no questions, furrowed eyebrows mark wh-questions, and mouthing disambiguates
+lexically similar signs. These are non-manual markers, and they are linguistically
+contrastive in TSL.
+
+MediaPipe provides 468 facial landmarks; DWPose and RTMW provide 68, covering
+the face contour, eyebrows, eyes, nose, and mouth outline. As discussed in
+Section~\ref{sec:comparison}, 68 landmarks are sufficient to encode the non-manual
+markers relevant to TSL grammar.
+
+The Phase~1 feature vector does not currently include facial features --- the
+180-dimensional representation covers hands and body only. This was a deliberate
+choice given data constraints: Phase~1 experiment~v3 showed that increasing feature
+dimensionality from 180 to 360 degraded accuracy when training data was insufficient
+to support the additional dimensions. Adding face features is an open direction for
+future work, contingent on having sufficient training data diversity, and is
+independent of the choice of landmark extractor.
+
+% ---------------------------------------------------------------
+\subsection{Body Posture and Arm Configuration}
+% ---------------------------------------------------------------
+
+The location of a sign in signing space and the angle of the arm carry semantic and
+syntactic information in TSL. Signs performed near the face versus near the chest
+are lexically distinct; palm orientation inward versus outward can also differentiate
+meaning.
+
+All solutions under consideration provide sufficient body joints to encode signing
+space location and arm angles. MediaPipe provides 33 body landmarks; DWPose and RTMW
+provide 18 following the COCO-WholeBody convention. The difference of 15 points
+reflects supplementary landmarks not essential for TSL --- both sets include the
+shoulder, elbow, and wrist joints that are most relevant for arm configuration.
+
+Body posture encoding is not a differentiating factor between the solutions evaluated.
+
+% ---------------------------------------------------------------
+\subsection{Summary and Experiment Design}
+% ---------------------------------------------------------------
+
+\begin{table}[H]
+\centering
+\caption{Per-component assessment and potential for improvement}
+\label{tab:tsl_summary}
+\begin{tabularx}{\textwidth}{p{3.2cm}|p{3.6cm}|X}
+\toprule
+\textbf{TSL component} & \textbf{Current limitation} & \textbf{Potential improvement from DWPose/RTMW} \\
+\midrule
+Handshape        & ROI heuristic error on rotated hands & Possible --- requires ablation to confirm \\
+Trajectories     & Pipeline already functional          & Incremental, if per-frame accuracy improves \\
+Non-manual (face) & Not included in current features   & Independent of extractor choice \\
+Body posture     & Coverage sufficient on both sides    & No meaningful difference \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The only component with a clear architectural reason to expect improvement from
+switching extractor is \textbf{handshape}, due to the ROI heuristic error in
+MediaPipe under rotated hand poses. All other components either show no meaningful
+difference between candidates, or are limited by factors unrelated to the choice
+of extractor.
+
+To confirm whether this architectural advantage translates into measurable accuracy
+gains, the following ablation experiment is proposed:
+
+\begin{enumerate}
+  \item Re-extract the Phase~1 TSL clip dataset using DWPose or RTMW via a
+  Python-based offline extraction script. No change to the demo pipeline is required
+  at this stage.
+  \item Design a feature vector using the equivalent keypoints and the same
+  shoulder-width normalisation scheme currently applied to MediaPipe landmarks.
+  \item Retrain the BiGRU classifier on the new features, keeping all hyperparameters
+  unchanged.
+  \item Compare within-signer and cross-signer accuracy against the MediaPipe
+  baseline (66.4\% and 44.9\% respectively from Phase~1).
+\end{enumerate}
+
+A meaningful accuracy improvement --- particularly a reduction in the cross-signer
+gap --- would provide evidence that hand landmark quality is a contributing bottleneck
+and would justify migrating the extraction pipeline. If accuracy is unchanged, the
+bottleneck is more likely data diversity, and the focus should remain on collecting
+training data from a broader range of signers.

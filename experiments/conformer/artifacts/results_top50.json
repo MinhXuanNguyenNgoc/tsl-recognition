@@ -1,0 +1,16 @@
+{
+  "experiment": "PHOENIX_top50",
+  "top_k": 50,
+  "actual_vocab": 50,
+  "train_samples": 4175,
+  "dev_samples": 538,
+  "cross_samples": 1458,
+  "dev_greedy_wer": 0.6130496104473799,
+  "dev_beam_wer": 0.5984434865011073,
+  "cross_greedy_wer": 0.7324565913814887,
+  "cross_beam_wer": 0.7177926754315642,
+  "full_vocab_baseline": {
+    "dev_wer": 0.547,
+    "cross_wer": 0.665
+  }
+}
